@@ -144,6 +144,51 @@ export component PreviewOverlayLine inherits PreviewOverlay {
 component Mux { in property <int> gpu: 0; init => { App.status.mux-supported = true; App.status.gpu-auto = false; App.status.gpu = self.gpu; } }
 component AskRestart { init => { App.dialog = { open: true, question: true, title: "Reboot now?", body: "Ultimate Mode requires restart" }; } }
 export component PreviewMuxPanel inherits ModernPanel { Fill { } Mux { gpu: 2; } }
+
+// 双风扇 Intel 机型，包含较长的设备名称和自定义模式，覆盖窄窗口和非整数缩放。
+component Tuf {
+    init => {
+        App.status.model = "ASUS TUF Gaming F15 FX507VI";
+        App.status.amd = false;
+        App.status.undervolts = false;
+        App.status.gpu-name = "NVIDIA GeForce RTX 4070 Laptop GPU";
+        App.status.gpu-short = "RTX 4070";
+        App.status.hz = 240;
+        App.status.max-hz = 240;
+        App.gauges.power-flow = "Discharging: 45.0W";
+        App.gpu-extras = [{id: 0, kind: 0, minimum: 0, maximum: 25, step: 1, value: 15, base: 115}, {id: 2, kind: 1, minimum: 75, maximum: 87, step: 1, value: 87}];
+        App.p-cores = ["P-Cores 4", "P-Cores 6"];
+        App.e-cores = ["E-Cores 0", "E-Cores 4"];
+        App.status.p-core = 1;
+        App.status.e-core = 1;
+        App.custom-modes = ["Тихий режим для работы", "Игровой режим с внешним монитором"];
+        App.modes = [Words.mode(2, ""), Words.mode(0, ""), Words.mode(1, ""), App.custom-modes[0], App.custom-modes[1]];
+        App.status.mode = 4;
+        App.status.mode-index = 4;
+        App.status.mode-name = App.custom-modes[1];
+        App.readings[0] = {name: "Model", value: "ASUS TUF Gaming F15 FX507VI_FX507VI"};
+        App.readings[1] = {name: "BIOS", value: "FX507VI"};
+        App.readings[13] = {name: "Graphics mode", value: "Ultimate (NVIDIA GeForce RTX 4070 Laptop GPU)"};
+    }
+}
+export component PreviewTufPanel inherits ModernPanel { Fill { } Mux { gpu: 2; } Tuf { } Changes { } }
+export component PreviewTufClassic inherits ClassicWindow { Fill { } Mux { gpu: 2; } Tuf { } }
+export component PreviewTufFans inherits ClassicFans { Fill { } Tuf { } }
+export component PreviewTufPower inherits ModernWindow { Fill { } Mux { gpu: 2; } Tuf { } }
+export component PreviewTufSettings inherits ModernWindow { Fill { } Tuf { } page: 1; sheet: 1; }
+export component PreviewTufReadings inherits ModernWindow { Fill { } Tuf { } Changes { } page: 2; }
+
+export component PreviewExtraKeys inherits ClassicExtra {
+    Fill { }
+    init => {
+        App.bindings = [
+            App.bindings[0], App.bindings[1], App.bindings[2],
+            {slot: 9, label: "M4", action: 0}, {slot: 3, label: "M5/ROG", action: 17},
+            App.bindings[4], App.bindings[5], App.bindings[6],
+            {slot: 10, label: "FN+NmEnt", action: 1},
+        ];
+    }
+}
 export component PreviewMuxClassic inherits ClassicWindow { Fill { } Mux { gpu: 2; } }
 export component PreviewMuxAsk inherits ClassicWindow { Fill { } Mux { } AskRestart { } }
 // 只有部分屏幕有的选项；有这些选项的机型都有 MUX。

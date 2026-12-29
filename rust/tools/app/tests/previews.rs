@@ -6,6 +6,7 @@
 use i_slint_core::accessibility::AccessibleStringProperty;
 use i_slint_core::item_tree::ItemRc;
 use i_slint_core::items::AccessibleRole;
+use i_slint_core::lengths::LogicalRect;
 use i_slint_core::window::WindowInner;
 use slint::platform::software_renderer::SoftwareRenderer;
 use slint::platform::{
@@ -36,11 +37,7 @@ struct Memory;
 
 impl Platform for Memory {
     fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
-        Ok(Rc::new_cyclic(|this| Canvas {
-            window: Window::new(this.clone() as _),
-            size: Cell::default(),
-            renderer: SoftwareRenderer::new(),
-        }))
+        Ok(Canvas::new())
     }
 
     fn debug_log(&self, arguments: std::fmt::Arguments) {
@@ -57,6 +54,16 @@ struct Canvas {
     window: Window,
     size: Cell<PhysicalSize>,
     renderer: SoftwareRenderer,
+}
+
+impl Canvas {
+    fn new() -> Rc<Self> {
+        Rc::new_cyclic(|this| Self {
+            window: Window::new(this.clone() as _),
+            size: Cell::default(),
+            renderer: SoftwareRenderer::new(),
+        })
+    }
 }
 
 impl WindowAdapter for Canvas {
@@ -240,6 +247,9 @@ fn a_question_is_answered_by_a_new_key_press() {
 enum Input {
     /// 在第一点按下，经过其余各点，在最后一点松开。
     Mouse(&'static [(f32, f32)]),
+    /// 按实际轨道拖到指定的值，字体或列宽变化时不能拖到相邻的刻度。
+    Slide(&'static str, f64),
+    EditEnd(&'static str),
     /// 同上，但是还没有松开。
     Drag(&'static [(f32, f32)]),
     Release((f32, f32)),
@@ -285,7 +295,10 @@ impl Drop for Desk {
 impl Desk {
     /// `late`：等到 `Input::Answer` 才算写完，否则立刻写完。
     fn open(page: &ComponentDefinition, late: bool) -> Self {
-        let page = page.create().unwrap();
+        Self::show(page.create().unwrap(), late)
+    }
+
+    fn show(page: ComponentInstance, late: bool) -> Self {
         page.show().unwrap();
         let desk = Self {
             page,
@@ -360,9 +373,55 @@ impl Desk {
         }
     }
 
+    fn bounds(&self, role: AccessibleRole, label: &str) -> LogicalRect {
+        fn find(item: &ItemRc, role: AccessibleRole, label: &str) -> Option<LogicalRect> {
+            if item.accessible_role() == role
+                && item
+                    .accessible_string_property(AccessibleStringProperty::Label)
+                    .as_deref()
+                    == Some(label)
+                && item.is_visible()
+            {
+                let area = item.geometry();
+                return Some(LogicalRect::new(item.map_to_window(area.origin), area.size));
+            }
+            let mut child = item.first_child();
+            while let Some(node) = child {
+                if let Some(area) = find(&node, role, label) {
+                    return Some(area);
+                }
+                child = node.next_sibling();
+            }
+            None
+        }
+        let window = WindowInner::from_pub(self.page.window());
+        find(&ItemRc::new_root(window.component()), role, label)
+            .unwrap_or_else(|| panic!("{role:?}: {label}"))
+    }
+
     fn input(&self, input: &Input) {
         match input {
             Input::Mouse(points) => self.click(points, true),
+            Input::Slide(name, target) => {
+                let slider = self
+                    .sliders()
+                    .into_iter()
+                    .find(|s| s.name == *name)
+                    .unwrap();
+                let at = |value: f64| {
+                    let part = (value - slider.minimum) / (slider.maximum - slider.minimum);
+                    (
+                        slider.at.x + 6. + (slider.width - 12.) * part as f32,
+                        slider.at.y,
+                    )
+                };
+                self.click(&[at(slider.value), at(*target)], true);
+            }
+            Input::EditEnd(label) => {
+                let p = self.bounds(AccessibleRole::TextInput, label).center();
+                self.click(&[(p.x, p.y)], true);
+                self.keys(&SharedString::from(Key::End));
+            }
             Input::Drag(points) => self.click(points, false),
             Input::Release((x, y)) => self.send(WindowEvent::PointerReleased {
                 position: LogicalPosition::new(*x, *y),
@@ -569,11 +628,371 @@ struct Case {
     looks: Option<&'static [&'static str]>,
 }
 
+fn set_screen(page: &ComponentInstance, scale: f32, width: f32, height: f32) {
+    page.window()
+        .dispatch_event(WindowEvent::ScaleFactorChanged {
+            scale_factor: scale,
+        });
+    page.set_global_property("App", "work-width", width.into())
+        .unwrap();
+    page.set_global_property("App", "work-height", height.into())
+        .unwrap();
+}
+
+/// 先在托盘屏幕打开，再移到高 DPI 屏幕。使用真实的鼠标事件滚到底，不能只检查窗口尺寸。
+#[test]
+fn controls_stay_reachable_across_scale_changes_without_writes() {
+    use AccessibleRole::{Button, Combobox, TextInput};
+    slint::platform::set_platform(Box::new(Memory)).unwrap();
+    let cases = [
+        ("PreviewTufPanel", Button, "Quit"),
+        ("PreviewTufPower", Combobox, "Windows power mode"),
+        (
+            "PreviewTufSettings",
+            TextInput,
+            "Time to hibernate in sleep on battery",
+        ),
+        ("PreviewTufReadings", Button, "Undo"),
+        ("PreviewClassic", Button, "Quit"),
+        ("PreviewTufClassic", Button, "Quit"),
+        ("PreviewFans", Button, "Factory Defaults"),
+        (
+            "PreviewTufFans",
+            AccessibleRole::Checkbox,
+            "Apply Fan Curve",
+        ),
+        ("PreviewExtra", Button, "Start"),
+        ("PreviewMouse", TextInput, "Ctrl+Shift+Alt+F1"),
+        (
+            "PreviewUpdates",
+            Button,
+            "NVIDIA Graphic Driver 31.0.15.4680",
+        ),
+    ];
+    let compiled = compile(&root(), &cases.map(|(name, ..)| name));
+    for (name, role, label) in cases {
+        let definition = compiled.component(name).unwrap();
+        for (scale, width, height) in [
+            (1., 5100., 1362.),
+            (1.25, 2028., 1040.),
+            (1.5, 1680., 865.),
+            (1.75, 1200., 660.),
+            (2., 528., 450.),
+            (2.5, 1450., 509.),
+            (3., 480., 350.),
+        ]
+        .into_iter()
+        .chain(
+            matches!(
+                name,
+                "PreviewTufPower" | "PreviewTufSettings" | "PreviewTufReadings" | "PreviewUpdates"
+            )
+            .then_some((2.5, 357., 350.)),
+        ) {
+            let page = definition.create().unwrap();
+            set_screen(&page, scale, width, height);
+            let desk = Desk::show(page, true);
+            let window = desk.page.window();
+            let size = window.size().to_logical(scale);
+            assert!(
+                size.width <= width + 1. && size.height <= height + 1.,
+                "{name} {scale}: {size:?}"
+            );
+            desk.input(&Input::Wheel((15., 25.), -40.));
+            desk.input(&Input::Wait(500));
+            let area = desk.bounds(role, label);
+            assert!(
+                area.min_y() >= 0.
+                    && area.max_y() <= size.height + 1.
+                    && area.min_x() >= 0.
+                    && area.max_x() <= size.width + 1.,
+                "{name} {scale} {size:?}: {area:?}"
+            );
+            if name == "PreviewTufReadings" {
+                let last = desk.bounds(AccessibleRole::Text, "Last read");
+                assert!(last.max_y() < area.min_y(), "{scale}: {last:?}, {area:?}");
+            }
+            assert!(desk.calls.borrow().is_empty(), "{name} {scale}");
+            if name == "PreviewTufPanel" {
+                desk.input(&Input::Slide("Stop charging at", 85.));
+                assert_eq!(desk.calls.take(), ["charge 85 0"], "{scale}");
+                desk.input(&Input::Answer);
+                for next in [2., 1.25, 1.] {
+                    set_screen(&desk.page, next, 900., 440.);
+                    window.set_size(slint::LogicalSize::new(size.width, 440.));
+                    desk.input(&Input::Wait(120));
+                    desk.picture();
+                    let slider = desk
+                        .sliders()
+                        .into_iter()
+                        .find(|s| s.name == "Stop charging at")
+                        .unwrap();
+                    assert_eq!(slider.value, 85.);
+                }
+                assert!(desk.calls.borrow().is_empty());
+            }
+        }
+    }
+    assert!(MESSAGES.take().is_empty());
+}
+
+#[test]
+fn long_profile_names_keep_their_original_mode_index() {
+    slint::platform::set_platform(Box::new(Memory)).unwrap();
+    let compiled = compile(&root(), &["PreviewTufPanel"]);
+    for scale in [1., 1.25, 2.5] {
+        let page = compiled
+            .component("PreviewTufPanel")
+            .unwrap()
+            .create()
+            .unwrap();
+        set_screen(&page, scale, 1200., 510.);
+        let desk = Desk::show(page, true);
+        let list = desk.bounds(AccessibleRole::Combobox, "Custom modes");
+        let at = list.center();
+        desk.click(&[(at.x, at.y)], true);
+        desk.input(&Input::Wait(500));
+        assert!(desk.calls.borrow().is_empty());
+        // Fluent 把第一项放在原来输入框的位置；前三个模式是内置的。
+        desk.click(&[(at.x, at.y)], true);
+        assert_eq!(desk.calls.take(), ["mode-pick 3 0"]);
+    }
+}
+
+#[test]
+fn compact_color_picker_keeps_both_edges_and_restores_the_original_color() {
+    use AccessibleRole::Button;
+    slint::platform::set_platform(Box::new(Memory)).unwrap();
+    let cases = [
+        ("PreviewColorPick", 0, 0x00ffff),
+        ("PreviewColorPanelPick", 1, 0xff00ff),
+    ];
+    let compiled = compile(&root(), &cases.map(|(name, ..)| name));
+    for (name, slot, original) in cases {
+        let page = compiled.component(name).unwrap().create().unwrap();
+        set_screen(&page, 2.5, 336., 262.);
+        let desk = Desk::show(page, true);
+        let first = desk.bounds(Button, "Color R 255 G 0 B 0");
+        let last = desk.bounds(Button, "Color R 255 G 0 B 128");
+        let cancel = desk.bounds(Button, "Cancel");
+        assert!(first.min_x() >= 0. && first.max_x() < last.min_x() && last.max_x() <= 336.);
+        assert!(cancel.max_y() <= 262. && cancel.max_x() <= 336.);
+        assert!(desk.calls.borrow().is_empty());
+        for area in [first, cancel] {
+            let p = area.center();
+            desk.click(&[(p.x, p.y)], true);
+        }
+        assert_eq!(
+            desk.calls.take(),
+            [
+                format!("key-color {slot} 16711680"),
+                format!("key-color {slot} {original}")
+            ]
+        );
+    }
+}
+
+/// 不比耗时。检查实际重绘的像素范围，温度变化不能使下面的设置和滚动条失效。
+#[test]
+fn a_temperature_update_repaints_only_the_top_of_the_panel() {
+    use slint::platform::software_renderer::RepaintBufferType;
+    struct Screen(Rc<Canvas>);
+    impl Platform for Screen {
+        fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
+            Ok(self.0.clone())
+        }
+
+        fn duration_since_start(&self) -> Duration {
+            Duration::from_millis(CLOCK.get())
+        }
+    }
+
+    let canvas = Canvas::new();
+    canvas
+        .renderer
+        .set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
+    slint::platform::set_platform(Box::new(Screen(canvas.clone()))).unwrap();
+    let compiled = compile(&root(), &["PreviewTufPanel"]);
+    let desk = Desk::open(&compiled.component("PreviewTufPanel").unwrap(), true);
+    let PhysicalSize { width, height } = canvas.size();
+    let mut buffer = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
+    let mut gauges =
+        Struct::try_from(desk.page.get_global_property("App", "gauges").unwrap()).unwrap();
+    for temp in [64, 65, 66] {
+        gauges.set_field("cpu-temp".into(), Value::Number(f64::from(temp)));
+        desk.page
+            .set_global_property("App", "gauges", gauges.clone().into())
+            .unwrap();
+        desk.input(&Input::Wait(500));
+        let region = canvas.renderer.render(&mut buffer, width as usize);
+        if temp == 66 {
+            let end = region.bounding_box_origin().y + region.bounding_box_size().height as i32;
+            assert!(end > 0 && end < height as i32 / 2, "redrew down to {end}");
+        }
+    }
+    // 电池文字真的变长时要重新排版，不能保留旧电量或压住机型和仪表。
+    let flow = "Discharging on battery: 120.5W";
+    gauges.set_field("power-flow".into(), Value::String(flow.into()));
+    gauges.set_field("charge".into(), Value::Number(100.));
+    desk.page
+        .set_global_property("App", "gauges", gauges.into())
+        .unwrap();
+    desk.input(&Input::Wait(500));
+    let text = |value| desk.bounds(AccessibleRole::Text, value);
+    let model = text("ASUS TUF Gaming F15 FX507VI");
+    let power = text(flow);
+    let battery = text("Battery 100%");
+    assert!(model.max_x() < power.min_x() && power.max_x() < battery.min_x());
+    let cpu = text("CPU");
+    assert!(
+        battery.max_x() <= width as f32 && model.max_y() < cpu.min_y(),
+        "{model:?} {power:?} {battery:?} {cpu:?}"
+    );
+    assert!(desk.calls.borrow().is_empty());
+}
+
+#[test]
+fn long_readings_reflow_when_a_scrolled_window_moves_to_a_larger_screen() {
+    use AccessibleRole::{Button, Text};
+    slint::platform::set_platform(Box::new(Memory)).unwrap();
+    let compiled = compile(&root(), &["PreviewTufReadings"]);
+    let page = compiled
+        .component("PreviewTufReadings")
+        .unwrap()
+        .create()
+        .unwrap();
+    set_screen(&page, 2., 480., 350.);
+    let desk = Desk::show(page, true);
+    desk.input(&Input::Wheel((15., 25.), -40.));
+    desk.input(&Input::Wait(500));
+    assert!(desk.bounds(Button, "Undo").max_y() <= 350.);
+    set_screen(&desk.page, 1.25, 2028., 1040.);
+    desk.page
+        .window()
+        .set_size(slint::LogicalSize::new(690., 610.));
+    desk.input(&Input::Wait(500));
+    desk.picture();
+    let model = desk.bounds(Text, "ASUS TUF Gaming F15 FX507VI_FX507VI");
+    let bios = desk.bounds(Text, "FX507VI");
+    let graphics = desk.bounds(Text, "Ultimate (NVIDIA GeForce RTX 4070 Laptop GPU)");
+    let memory = desk.bounds(Text, "Memory");
+    assert!(
+        model.min_y() > 0. && model.max_y() <= bios.min_y() + 0.5,
+        "{model:?} {bios:?}"
+    );
+    assert!(model.max_x() < memory.min_x() && graphics.max_x() < memory.min_x());
+    assert!((model.center().y - memory.center().y).abs() <= 0.5);
+    assert!(model.height() > bios.height() && graphics.height() > bios.height());
+    assert!(graphics.max_y() < desk.bounds(Button, "Undo").min_y());
+    assert!(desk.calls.borrow().is_empty());
+}
+
+#[test]
+fn dragging_a_fan_point_after_scrolling_uses_plot_coordinates() {
+    slint::platform::set_platform(Box::new(Memory)).unwrap();
+    let names = ["PreviewFans", "PreviewTufPower"];
+    let compiled = compile(&root(), &names);
+    for (name, scale, width) in [
+        ("PreviewFans", 1.25, 690.),
+        ("PreviewTufPower", 2., 528.),
+        ("PreviewTufPower", 2.5, 1450.),
+    ] {
+        let page = compiled.component(name).unwrap().create().unwrap();
+        set_screen(&page, scale, width, 400.);
+        let moves = Rc::new(RefCell::new(Vec::new()));
+        let log = moves.clone();
+        page.set_global_callback("App", "move-point", move |args| {
+            log.borrow_mut().push(args[..4].to_vec());
+            Value::Void
+        })
+        .unwrap();
+        let commits = Rc::new(Cell::new(0));
+        let count = commits.clone();
+        page.set_global_callback("App", "commit-curve", move |_| {
+            count.set(count.get() + 1);
+            Value::Void
+        })
+        .unwrap();
+        let desk = Desk::show(page, true);
+        let point = |label| desk.bounds(AccessibleRole::Slider, label).center();
+        let fourth = "CPU fan curve 4, 65 °C";
+        let original = point(fourth);
+        desk.input(&Input::Wheel((15., 25.), -1.));
+        desk.input(&Input::Wait(500));
+        let a = point(fourth);
+        let b = point("CPU fan curve 5, 75 °C");
+        assert!(a.y < original.y && b.y > 0., "{name} {scale}: {a:?} {b:?}");
+        assert!(moves.borrow().is_empty() && commits.get() == 0);
+        // 第四、第五个点之间的中点是 70 °C、29%。
+        desk.click(&[(a.x, a.y), ((a.x + b.x) / 2., (a.y + b.y) / 2.)], true);
+        assert_eq!(
+            moves.take(),
+            [[0., 3., 70., 29.].map(Value::Number)],
+            "{name} {scale}"
+        );
+        assert_eq!(commits.get(), 1);
+        assert!(desk.calls.borrow().is_empty());
+    }
+}
+
+#[test]
+fn long_messages_scroll_without_moving_the_answer_buttons() {
+    use AccessibleRole::{Button, Text};
+    slint::platform::set_platform(Box::new(Memory)).unwrap();
+    let names = ["PreviewPanelAsk", "PreviewModernAsk", "PreviewDialog"];
+    let compiled = compile(&root(), &names);
+    for name in names {
+        let page = compiled.component(name).unwrap().create().unwrap();
+        set_screen(&page, 2.5, 480., 300.);
+        let body = "The change was declined. The previous setting was restored. ".repeat(30);
+        let mut dialog =
+            Struct::try_from(page.get_global_property("App", "dialog").unwrap()).unwrap();
+        dialog.set_field("body".into(), Value::String(body.as_str().into()));
+        page.set_global_property("App", "dialog", Value::Struct(dialog))
+            .unwrap();
+        let desk = Desk::show(page, true);
+        desk.input(&Input::Wait(500));
+        desk.picture();
+        let yes = desk.bounds(Button, "Yes");
+        let no = desk.bounds(Button, "No");
+        let start = desk.bounds(Text, &body);
+        assert!(
+            start.min_y() > 0. && start.min_y() < yes.min_y(),
+            "{name}: {start:?}"
+        );
+        assert!(
+            yes.max_x() < no.min_x() && yes.max_y().max(no.max_y()) <= 300.,
+            "{name}: {yes:?} {no:?}"
+        );
+        desk.input(&Input::Wheel((start.center().x, start.min_y() + 10.), -50.));
+        desk.input(&Input::Wait(500));
+        let end = desk.bounds(Text, &body);
+        assert!(
+            end.min_y() < start.min_y() && end.max_y() <= yes.min_y(),
+            "{name}: {end:?}"
+        );
+        assert_eq!(desk.bounds(Button, "Yes"), yes);
+        assert_eq!(desk.bounds(Button, "No"), no);
+        assert!(desk.calls.borrow().is_empty());
+    }
+}
+
+#[test]
+fn the_last_key_binding_has_its_own_row_above_the_backlight() {
+    slint::platform::set_platform(Box::new(Memory)).unwrap();
+    let compiled = compile(&root(), &["PreviewExtraKeys"]);
+    let desk = Desk::open(&compiled.component("PreviewExtraKeys").unwrap(), false);
+    let last = desk.bounds(AccessibleRole::Combobox, "FN+NmEnt Action");
+    let next = desk.bounds(AccessibleRole::Text, "Laptop Backlight");
+    assert!(last.max_y() < next.min_y(), "{last:?}, {next:?}");
+}
+
 /// 操作以后，窗口的样子要和用存下的值新开的一样。
 #[test]
 fn what_is_shown_is_what_was_stored() {
     use Input::{
-        Answer, Done, Drag, Instead, Keys, Lost, Mode, Mouse, Refused, Release, Wait, Wheel,
+        Answer, Done, Drag, EditEnd, Instead, Keys, Lost, Mode, Mouse, Refused, Release, Slide,
+        Wait, Wheel,
     };
     const EMPTY: Case = Case {
         page: "",
@@ -750,12 +1169,7 @@ fn what_is_shown_is_what_was_stored() {
         Case {
             page: "PreviewThirdModern",
             late: true,
-            inputs: &[
-                Mouse(&[(522., 304.), (560., 304.)]),
-                Mouse(&[(522., 332.), (560., 332.)]),
-                Answer,
-                Answer,
-            ],
+            inputs: &[Slide("Core", 150.), Slide("Memory", 295.), Answer, Answer],
             calls: &["clock-offsets 150 0", "clock-offsets 150 295"],
             ..EMPTY
         },
@@ -780,10 +1194,10 @@ fn what_is_shown_is_what_was_stored() {
             page: "PreviewThirdModern",
             late: true,
             inputs: &[
-                Mouse(&[(522., 304.), (560., 304.)]),
-                Mouse(&[(560., 304.), (540., 304.)]),
+                Slide("Core", 150.),
+                Slide("Core", 70.),
                 Answer,
-                Mouse(&[(522., 332.), (560., 332.)]),
+                Slide("Memory", 295.),
             ],
             calls: &[
                 "clock-offsets 150 0",
@@ -812,7 +1226,7 @@ fn what_is_shown_is_what_was_stored() {
         Case {
             page: "PreviewThirdModern",
             late: true,
-            inputs: &[Mouse(&[(522., 304.), (560., 304.)]), Refused],
+            inputs: &[Slide("Core", 150.), Refused],
             calls: &["clock-offsets 150 0"],
             looks: Some(&[]),
         },
@@ -908,11 +1322,11 @@ fn what_is_shown_is_what_was_stored() {
         Case {
             page: "PreviewSettings",
             inputs: &[
-                Mouse(&[(640., 352.)]),
+                EditEnd("FN+V Program or link to open"),
                 Keys("a"),
                 Mouse(&[(420., 30.)]),
                 Mouse(&[(95., 30.)]),
-                Mouse(&[(640., 352.)]),
+                EditEnd("FN+V Program or link to open"),
                 Keys("b"),
             ],
             calls: &["set-custom 6 calc.exea", "set-custom 6 calc.exeab"],
@@ -1022,7 +1436,7 @@ fn what_is_shown_is_what_was_stored() {
             late: true,
             inputs: &[
                 Done("charge 80 0"),
-                Mouse(&[(260., 389.), (275., 389.)]),
+                Slide("Stop charging at", 85.),
                 Instead("charge 80 0"),
             ],
             calls: &["charge 85 0"],
@@ -1129,6 +1543,7 @@ const SLIDERS: [(&str, &str, usize, &str); 9] = [
 struct Seen {
     name: String,
     value: f64,
+    minimum: f64,
     maximum: f64,
     focused: bool,
     at: LogicalPosition,
@@ -1193,6 +1608,7 @@ fn see(item: &ItemRc, focus: Option<&ItemRc>, found: &mut Vec<Seen>) -> bool {
             Seen {
                 name: text(AccessibleStringProperty::Label).into(),
                 value: number(AccessibleStringProperty::Value),
+                minimum: number(AccessibleStringProperty::ValueMinimum),
                 maximum: number(AccessibleStringProperty::ValueMaximum),
                 focused,
                 at: LogicalPosition::new(at.x, at.y + area.size.height / 2.),
@@ -1406,11 +1822,22 @@ fn until(text: &str, end: char) -> &str {
 /// 输入到一半时点别的地方：先存下输入的数字，那一次点击才起作用。
 #[test]
 fn a_click_elsewhere_comes_after_the_typed_number() {
+    use AccessibleRole::{Spinbox, TextInput};
     // 一页、它的一个数字框，以及输入 900 以后应该存下的。
     let cases = [
-        ("PreviewExtra", (435., 311.), "key-timeout 1 900"),
-        ("PreviewSettings2", (440., 263.), "hibernate 900 0"),
-        ("PreviewMouse", (718., 171.), "dpi-value-1 900"),
+        (
+            "PreviewExtra",
+            Spinbox,
+            "Backlight Timeout when on battery",
+            "key-timeout 1 900",
+        ),
+        (
+            "PreviewSettings2",
+            TextInput,
+            "Time to hibernate in sleep on battery",
+            "hibernate 900 0",
+        ),
+        ("PreviewMouse", TextInput, "DPI", "dpi-value-1 900"),
     ];
     let next = AtomicUsize::new(0);
     let work = || {
@@ -1418,9 +1845,13 @@ fn a_click_elsewhere_comes_after_the_typed_number() {
         let names = cases.map(|(page, ..)| page);
         let compiled = compile(&root(), &names);
         let pages = names.map(|page| compiled.component(page).unwrap());
+        let mut fields = Vec::new();
         let mut points = Vec::new();
         for (index, page) in pages.iter().enumerate() {
-            let size = Desk::open(page, true).page.window().size();
+            let desk = Desk::open(page, true);
+            let (_, role, label, _) = cases[index];
+            fields.push(desk.bounds(role, label));
+            let size = desk.page.window().size();
             // 每 14 点一行，相邻两行错开，最小的按钮也点得到。
             for y in (7..size.height).step_by(14) {
                 for x in (7 + y % 28..size.width).step_by(28) {
@@ -1430,13 +1861,18 @@ fn a_click_elsewhere_comes_after_the_typed_number() {
         }
         let mut failures = Vec::new();
         while let Some(&(index, x, y)) = points.get(next.fetch_add(1, Ordering::Relaxed)) {
-            let (page, field, wanted) = cases[index];
-            // 新版的文字框有焦点时，右端多一个清空的按钮。
-            if index == 1 && (520. ..546.).contains(&x) && (y - field.1).abs() < 14. {
-                continue;
+            let (page, _, _, mut wanted) = cases[index];
+            let field = fields[index];
+            // Fluent 的清空按钮宽 16，右边距 12。这里点击本来就应该清零。
+            if page == "PreviewSettings2"
+                && (field.max_x() - 28. ..field.max_x() - 12.).contains(&x)
+                && (field.min_y()..field.max_y()).contains(&y)
+            {
+                wanted = "hibernate 0 0";
             }
             let desk = Desk::open(&pages[index], true);
-            desk.click(&[field], true);
+            desk.click(&[(field.center().x, field.center().y)], true);
+            desk.keys(&SharedString::from(Key::End));
             desk.keys("\u{8}\u{8}\u{8}\u{8}900");
             desk.click(&[(x, y)], true);
             desk.leave();

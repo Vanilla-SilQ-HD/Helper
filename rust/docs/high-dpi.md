@@ -1,0 +1,32 @@
+# Checking window layout on Windows
+
+Run these commands from the `rust` directory.
+
+```sh
+cargo test --workspace --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
+```
+
+On Windows the placement tests in `tools/app/src/app/placement.rs` check the outer frame, work area, taskbar, secondary monitors with negative origins, detached windows and fractional scaling. The unit tests use synthetic rectangles.
+
+On Linux the preview tests in `tools/app/tests/previews.rs` use the Slint software renderer. They work without a desktop and record control callbacks in memory. To save all preview images with the English and bundled translations, set `PREVIEWS_TO` to an empty directory.
+
+```sh
+PREVIEWS_TO=/tmp/ghelper-previews cargo test --locked -p asus-laptop-control --test previews
+```
+
+## Manual checks on Windows
+
+Use a test system with the normal app prerequisites. Launching the regular executable can apply saved laptop settings. Close other copies of G-Helper first.
+
+| Scenario | What to check |
+| --- | --- |
+| 5120 × 1440 at 100%, 125%, 150%, 175%, 200%, 225% and 250% | Open the panel from the tray, open Fans + Power, Settings and All readings, then close and reopen them. Both frames should stay inside the work area. The side window should meet the panel and clear the taskbar. |
+| 3840 × 2160 at 150% and 200%, then 1920 × 1080 at 200% and 250% | Check that the columns stack when necessary. Scroll to the bottom of each page. The last controls should be reachable. Switch tabs while scrolled down. |
+| Two displays at different DPI, including one above or to the left | Open the panel from each tray. Drag a side window to the other display. Change the scale, move the taskbar and disconnect the display. The detached window should keep its position when it still fits. |
+| Long profile and GPU names, long translated text, light and dark themes | Check that custom modes remain distinguishable, wrapped readings line up and the profile actions leave space for the graph. |
+| Classic view, devices and dialogs | Check the last key assignment, lighting controls, updates, the color picker and the bottom buttons of a long confirmation. Cancel a color change and check that the original color returns. |
+
+## Performance
+
+Use the same model data, font, language, monitor and scale for both builds. Compare idle CPU and private memory separately from the time spent updating temperatures. A full `take_snapshot()` includes every pixel in the window. An ordinary sensor update can redraw only the changed area. The test `a_temperature_update_repaints_only_the_top_of_the_panel` checks the dirty region directly without relying on a machine-specific time limit.

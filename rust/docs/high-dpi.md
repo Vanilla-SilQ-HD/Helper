@@ -9,6 +9,8 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 
 On Windows the placement tests in `tools/app/src/app/placement.rs` check the outer frame, work area, taskbar, secondary monitors with negative origins, detached windows and fractional scaling. The unit tests use synthetic rectangles.
 
+The window manager reports physical pixels. The application measures the border and title bar separately for each window and converts the remaining client area to logical pixels. It uses the tray click position to pick the monitor. When the main panel changes size, only attached windows should follow it. A late resize event from the panel must leave a newly opening window alone until it has a position.
+
 On Linux the preview tests in `tools/app/tests/previews.rs` use the Slint software renderer. They work without a desktop and record control callbacks in memory. To save all preview images with the English and bundled translations, set `PREVIEWS_TO` to an empty directory.
 
 ```sh
@@ -26,7 +28,10 @@ Use a test system with the normal app prerequisites. Launching the regular execu
 | Portrait display at 150% and a long translation on a narrow desktop | When the free strip beside the panel is too narrow, check that the second window can attach above or below the panel. With little room in either direction, check both scroll axes and the last power-mode selector. |
 | Two displays at different DPI, including one above or to the left | Open the panel from each tray. Drag a side window to the other display. Change the scale, move the taskbar and disconnect the display. The detached window should keep its position when it still fits. |
 | Long profile and GPU names, long translated text, light and dark themes | Check that custom modes remain distinguishable, wrapped readings line up and the profile actions leave space for the graph. |
+| Japanese and Korean system fonts | Check both CPU and GPU temperature and speed labels. Clicking a speed should switch the units. Clicking the rest of the gauge should open the fan curve. |
 | Classic view, devices and dialogs | Check the last key assignment, lighting controls, updates, the color picker and the bottom buttons of a long confirmation. Cancel a color change and check that the original color returns. |
+
+For a quick layout check, set `SLINT_SCALE_FACTOR` for one process only. This scales the Slint content. The native title bar and taskbar still use the desktop DPI. Use real displays with different Windows scale settings to check the full transition.
 
 ## Performance
 

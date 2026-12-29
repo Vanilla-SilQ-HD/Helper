@@ -973,13 +973,10 @@ impl Core {
         W: ComponentHandle + 'static,
         for<'a> App<'a>: Global<'a, W>,
     {
-        placement::watch(
-            window.window(),
-            matches!(view, View::Classic | View::Panel),
-            || {
-                with(|core| core.fit_windows());
-            },
-        );
+        let main = matches!(view, View::Classic | View::Panel);
+        placement::watch(window.window(), main, move || {
+            with(|core| core.fit_windows(!main));
+        });
         let app = window.global::<App>();
         let lists = &self.lists;
         app.set_cpu_curve(ModelRc::from(Rc::clone(&lists.curves[0])));
@@ -1557,7 +1554,7 @@ impl Core {
         self.push();
     }
 
-    /// 与源码一样，子窗口贴在主窗口左侧。
+    /// 子窗口优先贴在主窗口左侧，空间不足时可改用上下两侧。
     fn beside_main(&self) -> Place {
         let main = if self.prefs.classic {
             self.classic.as_ref().map(ComponentHandle::window)
@@ -3471,7 +3468,7 @@ impl Core {
             }
             Event::PowerStatus => self.schedule_power_check(),
             Event::DisplayChanged => {
-                self.fit_windows();
+                self.fit_windows(true);
                 self.schedule_clamshell();
                 let force = self.control.is("screen_force");
                 if force {
@@ -3489,7 +3486,7 @@ impl Core {
                 });
             }
             Event::SettingsChanged => {
-                self.fit_windows();
+                self.fit_windows(true);
                 self.keep_title_bars();
             }
             Event::Locked => {
@@ -3525,17 +3522,27 @@ impl Core {
         }
     }
 
-    fn fit_windows(&self) {
+    fn fit_windows(&self, include_detached: bool) {
         let previous = self.beside_main();
         placement::refresh(self.classic.as_ref(), Place::Resized);
         placement::refresh(self.panel.as_ref(), Place::Resized);
         let current = self.beside_main();
-        placement::refresh_side(self.fans.as_ref(), previous, current);
-        placement::refresh_side(self.extra.as_ref(), previous, current);
-        placement::refresh_side(self.updates.as_ref(), previous, current);
-        placement::refresh_side(self.overlay_settings.as_ref(), previous, current);
-        placement::refresh_side(self.gadgets.window.as_ref(), previous, current);
-        placement::refresh_side(self.modern.as_ref(), previous, current);
+        placement::refresh_side(self.fans.as_ref(), previous, current, include_detached);
+        placement::refresh_side(self.extra.as_ref(), previous, current, include_detached);
+        placement::refresh_side(self.updates.as_ref(), previous, current, include_detached);
+        placement::refresh_side(
+            self.overlay_settings.as_ref(),
+            previous,
+            current,
+            include_detached,
+        );
+        placement::refresh_side(
+            self.gadgets.window.as_ref(),
+            previous,
+            current,
+            include_detached,
+        );
+        placement::refresh_side(self.modern.as_ref(), previous, current, include_detached);
     }
 
     /// `ui_mode` 指定深浅时，winit 仍会在 Windows 换色后改标题栏，等它改完再换回来。
@@ -4204,6 +4211,10 @@ where
     }
     if window.show().is_err() {
         return false;
+    }
+    // 已有原生句柄时在第一次绘制前定位，避免先在默认位置闪一下。
+    if first {
+        placement::fit(window, place, true);
     }
     settle(window.as_weak(), place, first, true, 100);
     true

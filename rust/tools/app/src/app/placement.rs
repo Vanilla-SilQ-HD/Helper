@@ -96,6 +96,17 @@ fn frame(hwnd: HWND) -> Option<RECT> {
     (unsafe { GetWindowRect(hwnd, &mut rect) } != 0).then_some(rect)
 }
 
+fn border(hwnd: HWND, outer: RECT) -> Option<(i32, i32)> {
+    let mut client = RECT::default();
+    if unsafe { IsIconic(hwnd) != 0 || GetClientRect(hwnd, &mut client) == 0 } {
+        return None;
+    }
+    Some((
+        outer.right - outer.left - client.right,
+        outer.bottom - outer.top - client.bottom,
+    ))
+}
+
 struct Area {
     screen: RECT,
     work: RECT,
@@ -222,7 +233,26 @@ where
     for<'a> App<'a>: Global<'a, W>,
 {
     if let Some(area) = place.area(None, component.window().scale_factor()) {
-        apply_limits(component.global::<App>(), area.limits(place, (0, 0)));
+        let insets = handle(component.window())
+            .and_then(|hwnd| border(hwnd, frame(hwnd)?))
+            .unwrap_or_default();
+        let limits = area.limits(place, insets);
+        apply_limits(component.global::<App>(), limits);
+        // 在 winit 创建或显示原生窗口之前就给出目标位置。隐藏时的尺寸可能来自另一个 DPI。
+        let window = component.window();
+        let size = window.size().to_logical(window.scale_factor());
+        if size.width > 0. && size.height > 0. {
+            let outer = RECT {
+                right: (size.width * area.scale).round() as i32 + insets.0,
+                bottom: (size.height * area.scale).round() as i32 + insets.1,
+                ..RECT::default()
+            };
+            let target = area.constrained(outer, limits, insets);
+            let pos = area.origin(place, target, HANDHELD.load(Ordering::Acquire));
+            if window.position() != pos {
+                window.set_position(pos);
+            }
+        }
     }
 }
 
@@ -234,27 +264,26 @@ where
     if !window.is_visible() {
         return;
     }
-    let Some(hwnd) = handle(window) else { return };
-    let Some(outer) = frame(hwnd) else { return };
-    let mut client = RECT::default();
-    if unsafe { IsIconic(hwnd) != 0 || GetClientRect(hwnd, &mut client) == 0 } {
+    let Some(hwnd) = handle(window) else {
+        // 事件循环尚未启动时，show() 已完成布局，但原生窗口仍未建立。
+        prepare(component, place);
         return;
-    }
+    };
+    let Some(outer) = frame(hwnd) else { return };
+    let Some(border) = border(hwnd, outer) else {
+        return;
+    };
     let Some(area) = place.area(Some(hwnd), window.scale_factor()) else {
         return;
     };
-    let border = (
-        outer.right - outer.left - client.right,
-        outer.bottom - outer.top - client.bottom,
-    );
     let limits = area.limits(place, border);
-    let changed = apply_limits(component.global::<App>(), limits);
-    // 首次显示先按上限估算。布局完成后使用原生窗口的实际尺寸，消除非整数缩放的取整误差。
-    let target = if changed && repeat {
-        area.constrained(outer, limits, border)
-    } else {
-        outer
-    };
+    let app = component.global::<App>();
+    // 异步回调可能在窗口已经换屏或重新贴边后到达，不再应用旧的尺寸限制。
+    if !repeat && (app.get_work_width(), app.get_work_height()) != limits {
+        return;
+    }
+    let changed = apply_limits(app, limits);
+    let target = area.constrained(outer, limits, border);
     let pos = area.origin(place, target, HANDHELD.load(Ordering::Acquire));
     if (outer.left, outer.top) != (pos.x, pos.y) {
         window.set_position(pos);
@@ -279,23 +308,34 @@ where
     }
 }
 
-/// 主窗口随工作区移动时，只带上原来紧贴它的子窗口。
+// 主窗口的延迟缩放事件不能把正在打开的子窗口当成用户拖走的窗口。
+// 屏幕或工作区变化时，才需要检查已分离的子窗口有没有越界。
+fn side_target(
+    previous: Place,
+    current: Place,
+    side: RECT,
+    include_detached: bool,
+) -> Option<Place> {
+    if previous.touches(side) || current.touches(side) {
+        Some(current)
+    } else {
+        include_detached.then_some(Place::Current)
+    }
+}
+
 pub(super) fn refresh_side<W: ComponentHandle + 'static>(
     component: Option<&W>,
     previous: Place,
     current: Place,
+    include_detached: bool,
 ) where
     for<'a> App<'a>: Global<'a, W>,
 {
-    if let Some(component) = component.filter(|c| c.window().is_visible()) {
-        let attached = handle(component.window())
-            .and_then(frame)
-            .is_some_and(|rect| previous.touches(rect) || current.touches(rect));
-        fit(
-            component,
-            if attached { current } else { Place::Current },
-            true,
-        );
+    if let Some(component) = component.filter(|c| c.window().is_visible())
+        && let Some(rect) = handle(component.window()).and_then(frame)
+        && let Some(place) = side_target(previous, current, rect, include_detached)
+    {
+        fit(component, place, true);
     }
 }
 
@@ -368,6 +408,40 @@ mod tests {
                 assert_eq!(point.y + frame.bottom, area.work.bottom - area.gap());
                 assert!(point.x - area.gap() < scale.ceil() as i32);
                 assert!(point.y - area.gap() < scale.ceil() as i32);
+            }
+        }
+    }
+
+    #[test]
+    fn scaled_title_bars_fit_with_the_panel_at_ultrawide_resolutions() {
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0, 4.0] {
+            let area = Area {
+                screen: rect(-5120, -180, 5120, 1440),
+                work: rect(-5120, -180, 5120, 1440 - (48.0_f32 * scale).round() as i32),
+                scale,
+            };
+            let px = |value: f32| (value * scale).round() as i32;
+            let panel = area.constrained(
+                rect(0, 0, px(384.), px(539.)),
+                area.limits(Place::Resized, (0, 0)),
+                (0, 0),
+            );
+            let pos = area.origin(Place::Resized, panel, false);
+            let main = rect(pos.x, pos.y, panel.right, panel.bottom);
+            for border in [(0, 0), (16, 39), (px(16.), px(39.))] {
+                let beside = Place::Beside(main);
+                let limits = area.limits(beside, border);
+                let frame = area.constrained(
+                    rect(0, 0, px(690.) + border.0, px(610.) + border.1),
+                    limits,
+                    border,
+                );
+                let p = area.origin(beside, frame, false);
+                assert!(p.y >= area.work.top + area.gap());
+                assert!(p.x >= area.work.left + area.gap());
+                assert_eq!(p.x + frame.right, main.left);
+                assert_eq!(p.y + frame.bottom, area.work.bottom - area.gap());
+                assert!(frame.bottom > border.1);
             }
         }
     }
@@ -456,6 +530,24 @@ mod tests {
             area.origin(translated, side, false),
             PhysicalPosition::new(26, 26)
         );
+    }
+
+    #[test]
+    fn a_late_panel_resize_cannot_expand_a_side_window_while_it_opens() {
+        let panel = Place::Beside(rect(935, 25, 960, 950));
+        let opening = rect(156, 156, 926, 989);
+        assert!(side_target(panel, panel, opening, false).is_none());
+        assert!(matches!(
+            side_target(panel, panel, opening, true),
+            Some(Place::Current)
+        ));
+
+        let attached = rect(26, 26, 909, 949);
+        let moved = Place::Beside(rect(1575, 25, 960, 1300));
+        let Some(Place::Beside(target)) = side_target(panel, moved, attached, false) else {
+            panic!("an attached window must follow the panel");
+        };
+        assert_eq!(target.left, 1575);
     }
 
     #[test]

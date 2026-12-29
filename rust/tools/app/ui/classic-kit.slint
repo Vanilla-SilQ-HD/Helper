@@ -439,6 +439,8 @@ export component Slider inherits Slide {
 }
 
 export component DialogLayer inherits Rectangle {
+    // 扣掉外边距、内边距和两个按钮间的空隙。
+    property <length> answer-width: min(96px, max(0px, (root.width - 65px) / 2));
     if App.dialog.open: Rectangle {
         background: #000000a0;
         TouchArea { }
@@ -464,14 +466,14 @@ export component DialogLayer inherits Rectangle {
                     spacing: 7px;
                     // 次序和焦点与 `MessageBoxButtons.YesNo` 相同。
                     RButton {
-                        width: 96px;
+                        width: App.dialog.question ? root.answer-width : 96px;
                         height: 26px;
                         text: App.dialog.question ? @tr("Yes") : @tr("OK");
                         clicked => { App.answer(true); }
                         init => { self.focus(); }
                     }
                     if App.dialog.question: RButton {
-                        width: 96px;
+                        width: root.answer-width;
                         height: 26px;
                         text: @tr("No");
                         clicked => { App.answer(false); }

@@ -42,11 +42,12 @@ export component Swatch inherits Rectangle {
 
 component PickerButton inherits Rectangle {
     in property <string> text;
+    in property <length> minimum;
     in property <color> fore;
     in property <color> line;
     callback clicked();
     height: 24px;
-    min-width: label.preferred-width + 18px;
+    min-width: max(root.minimum, label.preferred-width + 18px);
     border-radius: 4px;
     border-width: 1px;
     border-color: root.line;
@@ -84,11 +85,13 @@ component Spot inherits Rectangle {
 }
 
 component PickerLayer inherits Rectangle {
+    in property <length> page-width;
+    in property <length> page-height;
     background: #00000090;
     TouchArea { }
     PageViewport {
-        page-width: max(300px, root.width);
-        page-height: max(238px, root.height);
+        page-width: root.page-width;
+        page-height: root.page-height;
         @children
     }
 }
@@ -113,6 +116,8 @@ export component ColorPicker inherits Rectangle {
         root.closed();
     }
     if root.open: PickerLayer {
+        page-width: max(root.width, 224px, buttons.min-width + 32px);
+        page-height: max(root.height, 238px);
         FocusScope {
             init => { self.focus(); }
             key-pressed(event) => {
@@ -154,8 +159,8 @@ export component ColorPicker inherits Rectangle {
             }
             function apply(value: int) { self.load(value); self.commit(); }
             init => { root.original = root.paint; self.load(root.paint); }
-            width: min(371px, parent.width - 8px);
-            height: min(root.needed, parent.height) - 8px;
+            width: min(371px, parent.page-width - 8px);
+            height: min(root.needed, parent.page-height) - 8px;
             // 收窄色板和预览，不缩小输入框和按钮。
             property <length> step: (self.width - 21px) / 14;
             property <length> cut: root.needed - 8px - self.height;
@@ -266,17 +271,18 @@ export component ColorPicker inherits Rectangle {
                 selected: box.active == 28 + i;
                 clicked => { box.active = 28 + i; box.apply(value); }
             }
-            HorizontalLayout {
+            buttons := HorizontalLayout {
                 x: 12px; y: 244px - box.cut; width: box.width - 24px; height: 24px;
-                spacing: 8px;
+                property <bool> compact: root.random && root.width < 300px;
+                spacing: self.compact ? 4px : 8px;
                 if root.random: PickerButton {
                     text: @tr("Random");
                     fore: root.fore; line: root.line;
                     clicked => { box.apply(0); }
                 }
                 Rectangle { horizontal-stretch: 1; }
-                PickerButton { min-width: 70px; text: "OK"; fore: root.fore; line: root.line; clicked => { root.closed(); } }
-                PickerButton { min-width: 70px; text: @tr("Cancel"); fore: root.fore; line: root.line; clicked => { root.cancel(); } }
+                PickerButton { minimum: buttons.compact ? 42px : 70px; text: "OK"; fore: root.fore; line: root.line; clicked => { root.closed(); } }
+                PickerButton { minimum: buttons.compact ? 42px : 70px; text: @tr("Cancel"); fore: root.fore; line: root.line; clicked => { root.cancel(); } }
             }
         }
     }

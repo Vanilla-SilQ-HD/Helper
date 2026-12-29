@@ -807,26 +807,51 @@ fn compact_color_picker_keeps_both_edges_and_restores_the_original_color() {
     ];
     let compiled = compile(&root(), &cases.map(|(name, ..)| name));
     for (name, slot, original) in cases {
-        let page = compiled.component(name).unwrap().create().unwrap();
-        set_screen(&page, 2.5, 336., 262.);
-        let desk = Desk::show(page, true);
-        let first = desk.bounds(Button, "Color R 255 G 0 B 0");
-        let last = desk.bounds(Button, "Color R 255 G 0 B 128");
-        let cancel = desk.bounds(Button, "Cancel");
-        assert!(first.min_x() >= 0. && first.max_x() < last.min_x() && last.max_x() <= 336.);
-        assert!(cancel.max_y() <= 262. && cancel.max_x() <= 336.);
-        assert!(desk.calls.borrow().is_empty());
-        for area in [first, cancel] {
-            let p = area.center();
-            desk.click(&[(p.x, p.y)], true);
+        for width in [336., 233., 224.] {
+            let page = compiled.component(name).unwrap().create().unwrap();
+            set_screen(&page, 2.5, width, 262.);
+            if slot == 0 && width == 224. {
+                let mut status =
+                    Struct::try_from(page.get_global_property("App", "status").unwrap()).unwrap();
+                status.set_field("key-random".into(), Value::Bool(true));
+                page.set_global_property("App", "status", Value::Struct(status))
+                    .unwrap();
+            }
+            let desk = Desk::show(page, true);
+            let first = desk.bounds(Button, "Color R 255 G 0 B 0");
+            let last = desk.bounds(Button, "Color R 255 G 0 B 128");
+            let cancel = desk.bounds(Button, "Cancel");
+            assert!(
+                first.min_x() >= 0. && first.max_x() < last.min_x() && last.max_x() <= width,
+                "{name} {width} {first:?} {last:?}"
+            );
+            assert!(
+                cancel.max_y() <= 262. && cancel.max_x() <= width,
+                "{name} {width} {cancel:?}"
+            );
+            if slot == 0 && width == 224. {
+                let random = desk.bounds(Button, "Random");
+                let ok = desk.bounds(Button, "OK");
+                assert!(
+                    0. <= random.min_x()
+                        && random.max_x() < ok.min_x()
+                        && ok.max_x() < cancel.min_x()
+                );
+            }
+            assert!(desk.calls.borrow().is_empty());
+            for area in [first, last, cancel] {
+                let p = area.center();
+                desk.click(&[(p.x, p.y)], true);
+            }
+            assert_eq!(
+                desk.calls.take(),
+                [
+                    format!("key-color {slot} 16711680"),
+                    format!("key-color {slot} 16711808"),
+                    format!("key-color {slot} {original}")
+                ]
+            );
         }
-        assert_eq!(
-            desk.calls.take(),
-            [
-                format!("key-color {slot} 16711680"),
-                format!("key-color {slot} {original}")
-            ]
-        );
     }
 }
 
@@ -1035,38 +1060,53 @@ fn long_messages_scroll_without_moving_the_answer_buttons() {
     let names = ["PreviewPanelAsk", "PreviewModernAsk", "PreviewDialog"];
     let compiled = compile(&root(), &names);
     for name in names {
-        let page = compiled.component(name).unwrap().create().unwrap();
-        set_screen(&page, 2.5, 480., 300.);
-        let body = "The change was declined. The previous setting was restored. ".repeat(30);
-        let mut dialog =
-            Struct::try_from(page.get_global_property("App", "dialog").unwrap()).unwrap();
-        dialog.set_field("body".into(), Value::String(body.as_str().into()));
-        page.set_global_property("App", "dialog", Value::Struct(dialog))
+        for width in [480., 233., 224.] {
+            let page = compiled.component(name).unwrap().create().unwrap();
+            set_screen(&page, 2.5, width, 300.);
+            let answers = Rc::new(RefCell::new(Vec::new()));
+            let log = answers.clone();
+            page.set_global_callback("App", "answer", move |arguments| {
+                log.borrow_mut().push(arguments[0].clone());
+                Value::Void
+            })
             .unwrap();
-        let desk = Desk::show(page, true);
-        desk.input(&Input::Wait(500));
-        desk.picture();
-        let yes = desk.bounds(Button, "Yes");
-        let no = desk.bounds(Button, "No");
-        let start = desk.bounds(Text, &body);
-        assert!(
-            start.min_y() > 0. && start.min_y() < yes.min_y(),
-            "{name}: {start:?}"
-        );
-        assert!(
-            yes.max_x() < no.min_x() && yes.max_y().max(no.max_y()) <= 300.,
-            "{name}: {yes:?} {no:?}"
-        );
-        desk.input(&Input::Wheel((start.center().x, start.min_y() + 10.), -50.));
-        desk.input(&Input::Wait(500));
-        let end = desk.bounds(Text, &body);
-        assert!(
-            end.min_y() < start.min_y() && end.max_y() <= yes.min_y(),
-            "{name}: {end:?}"
-        );
-        assert_eq!(desk.bounds(Button, "Yes"), yes);
-        assert_eq!(desk.bounds(Button, "No"), no);
-        assert!(desk.calls.borrow().is_empty());
+            let body = "The change was declined. The previous setting was restored. ".repeat(30);
+            let mut dialog =
+                Struct::try_from(page.get_global_property("App", "dialog").unwrap()).unwrap();
+            dialog.set_field("body".into(), Value::String(body.as_str().into()));
+            page.set_global_property("App", "dialog", Value::Struct(dialog))
+                .unwrap();
+            let desk = Desk::show(page, true);
+            desk.input(&Input::Wait(500));
+            desk.picture();
+            let yes = desk.bounds(Button, "Yes");
+            let no = desk.bounds(Button, "No");
+            let start = desk.bounds(Text, &body);
+            assert!(
+                start.min_y() > 0. && start.min_y() < yes.min_y(),
+                "{name}: {start:?}"
+            );
+            assert!(
+                yes.min_x() >= 0.
+                    && yes.max_x() < no.min_x()
+                    && no.max_x() <= width
+                    && yes.max_y().max(no.max_y()) <= 300.,
+                "{name}: {yes:?} {no:?}"
+            );
+            desk.input(&Input::Wheel((start.center().x, start.min_y() + 10.), -50.));
+            desk.input(&Input::Wait(500));
+            let end = desk.bounds(Text, &body);
+            assert!(
+                end.min_y() < start.min_y() && end.max_y() <= yes.min_y(),
+                "{name}: {end:?}"
+            );
+            assert_eq!(desk.bounds(Button, "Yes"), yes);
+            assert_eq!(desk.bounds(Button, "No"), no);
+            assert!(desk.calls.borrow().is_empty());
+            let p = no.center();
+            desk.click(&[(p.x, p.y)], true);
+            assert_eq!(*answers.borrow(), [Value::Bool(false)]);
+        }
     }
 }
 

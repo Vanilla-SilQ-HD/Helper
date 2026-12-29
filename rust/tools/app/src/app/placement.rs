@@ -125,6 +125,23 @@ impl Area {
         (10.0 * self.scale).round() as i32
     }
 
+    fn min_room(&self) -> i32 {
+        (240.0 * self.scale).ceil() as i32
+    }
+
+    // 首次布局时 Slint 会把不足最小尺寸的客户区再扩一格逻辑像素。
+    // 例如 539 × 175% = 943.25，首帧实际使用 540 × 175% = 945 像素。
+    fn initial_pixels(&self, value: f32, reflow: bool) -> i32 {
+        let units = value.round();
+        let minimum = f64::from(units) * f64::from(self.scale);
+        let pixels = (value * self.scale).round();
+        if reflow && minimum.round() < minimum && pixels == minimum.round() as f32 {
+            ((units + 1.) * self.scale).round() as i32
+        } else {
+            pixels as i32
+        }
+    }
+
     // 竖屏上优先利用主窗口上方或下方的空间，避免把旁边的窗口挤成窄条。
     // 初次显示时边框尚未确定，选边只依赖主窗口和工作区。
     fn dock(&self, main: RECT) -> (Dock, i32) {
@@ -133,8 +150,10 @@ impl Area {
         let right = area.right - main.right - self.gap();
         let above = main.top - area.top - self.gap();
         let below = area.bottom - main.bottom - self.gap();
-        if (left.max(right) as f32) < 356.0 * self.scale
-            && above.max(below) as f32 >= 340.0 * self.scale
+        let horizontal = left.max(right);
+        let vertical = above.max(below);
+        if ((horizontal as f32) < 356.0 * self.scale && vertical as f32 >= 340.0 * self.scale)
+            || (horizontal < self.min_room() && vertical >= self.min_room())
         {
             if above >= below {
                 (Dock::Above, above)
@@ -153,15 +172,35 @@ impl Area {
         let area = self.work;
         let mut width = area.right - area.left - 2 * gap;
         let mut height = area.bottom - area.top - 2 * gap;
+        // 在较长的一边给子窗口留出可以操作的空间。主面板只有放不下才滚动。
+        if matches!(place, Place::Corner(_) | Place::Resized)
+            && width.max(height) - self.min_room() >= (340.0 * self.scale).ceil() as i32
+        {
+            if height > width {
+                height -= self.min_room();
+            } else {
+                width -= self.min_room();
+            }
+        }
         if let Place::Beside(main) = place {
             match self.dock(main) {
                 (Dock::Above | Dock::Below, room) => height = height.min(room),
                 // 长译文使主窗口更宽时，允许横向滚动，至少留出能操作的宽度。
-                (_, room) if room as f32 >= 240.0 * self.scale => width = width.min(room),
+                (_, room) if room >= self.min_room() => width = width.min(room),
                 _ => {}
             }
         }
-        let logical = |v: i32| ((v as f32 / self.scale).floor()).max(1.0);
+        let logical = |v: i32| {
+            let units = (v as f32 / self.scale).floor().max(1.0);
+            let pixels = f64::from(units) * f64::from(self.scale);
+            // Slint 会把低于最小尺寸的客户区再扩一格。向下舍入时让上限也落在
+            // 实际像素内，避免 f32 转回 f64 后仅因尾数误差再多占一个逻辑像素。
+            if pixels.round() < pixels {
+                (pixels.floor() as f32 / self.scale).next_down().max(1.0)
+            } else {
+                units
+            }
+        };
         (logical(width - border.0), logical(height - border.1))
     }
 
@@ -233,18 +272,20 @@ where
     for<'a> App<'a>: Global<'a, W>,
 {
     if let Some(area) = place.area(None, component.window().scale_factor()) {
-        let insets = handle(component.window())
+        let window = component.window();
+        let hwnd = handle(window);
+        let insets = hwnd
             .and_then(|hwnd| border(hwnd, frame(hwnd)?))
             .unwrap_or_default();
         let limits = area.limits(place, insets);
-        apply_limits(component.global::<App>(), limits);
+        let changed = apply_limits(component.global::<App>(), limits);
         // 在 winit 创建或显示原生窗口之前就给出目标位置。隐藏时的尺寸可能来自另一个 DPI。
-        let window = component.window();
         let size = window.size().to_logical(window.scale_factor());
         if size.width > 0. && size.height > 0. {
+            let reflow = changed || hwnd.is_none();
             let outer = RECT {
-                right: (size.width * area.scale).round() as i32 + insets.0,
-                bottom: (size.height * area.scale).round() as i32 + insets.1,
+                right: area.initial_pixels(size.width, reflow) + insets.0,
+                bottom: area.initial_pixels(size.height, reflow) + insets.1,
                 ..RECT::default()
             };
             let target = area.constrained(outer, limits, insets);
@@ -283,13 +324,18 @@ where
         return;
     }
     let changed = apply_limits(app, limits);
-    let target = area.constrained(outer, limits, border);
+    // 布局稳定后按实际边框贴齐。分数缩放下 Windows 可能将宽度向上取整。
+    let target = if changed {
+        area.constrained(outer, limits, border)
+    } else {
+        outer
+    };
     let pos = area.origin(place, target, HANDHELD.load(Ordering::Acquire));
     if (outer.left, outer.top) != (pos.x, pos.y) {
         window.set_position(pos);
     }
-    // 尺寸限制在下一次布局时生效，不能拿旧尺寸作为最后的位置。
-    if changed && repeat {
+    // 主面板由 Resized 事件连同子窗口一起定位，不能在此单独移动而丢失上下贴边关系。
+    if changed && repeat && !matches!(place, Place::Resized | Place::Corner(_)) {
         let weak = component.as_weak();
         slint::Timer::single_shot(Duration::from_millis(16), move || {
             if let Some(component) = weak.upgrade() {
@@ -395,7 +441,7 @@ mod tests {
                     work: rect(0, 0, w, h - 58),
                     scale,
                 };
-                let (width, height) = area.limits(Place::Resized, (17, 47));
+                let (width, height) = area.limits(Place::Current, (17, 47));
                 let frame = rect(
                     0,
                     0,
@@ -409,6 +455,77 @@ mod tests {
                 assert!(point.x - area.gap() < scale.ceil() as i32);
                 assert!(point.y - area.gap() < scale.ceil() as i32);
             }
+        }
+    }
+
+    #[test]
+    fn first_frame_matches_slints_minimum_without_rounding_again_on_reshow() {
+        let area = Area {
+            screen: rect(0, 0, 5120, 1440),
+            work: rect(0, 0, 5120, 1382),
+            scale: 1.75,
+        };
+        assert_eq!(area.initial_pixels(539., true), 945);
+        assert_eq!(area.initial_pixels(540., true), 945);
+        assert_eq!(area.initial_pixels(945. / area.scale, false), 945);
+        assert_eq!(area.initial_pixels(943. / area.scale, false), 943);
+        assert_eq!(area.initial_pixels(384., true), 672);
+    }
+
+    #[test]
+    fn wide_translations_leave_room_for_the_other_window_in_both_orientations() {
+        for (width, height, scale) in [(1920, 1000, 3.), (1080, 1870, 2.5), (1366, 720, 2.)] {
+            let work = rect(0, 0, width, height);
+            let area = Area {
+                screen: work,
+                work,
+                scale,
+            };
+            let px = |value: f32| (value * scale).round() as i32;
+            let corner = Place::Corner(POINT::default());
+            let limits = area.limits(corner, (0, 0));
+            assert_eq!(limits, area.limits(Place::Resized, (0, 0)));
+            let panel = area.constrained(rect(0, 0, px(462.), px(539.)), limits, (0, 0));
+            let pos = area.origin(corner, panel, false);
+            let main = rect(pos.x, pos.y, panel.right, panel.bottom);
+            let beside = Place::Beside(main);
+            assert!(area.dock(main).1 >= area.min_room());
+            let border = (px(16.), px(39.));
+            let frame = area.constrained(
+                rect(0, 0, px(690.) + border.0, px(560.) + border.1),
+                area.limits(beside, border),
+                border,
+            );
+            let pos = area.origin(beside, frame, false);
+            assert!(pos.x >= area.gap() && pos.y >= area.gap());
+            assert!(beside.touches(rect(pos.x, pos.y, frame.right, frame.bottom)));
+        }
+    }
+
+    #[test]
+    fn narrow_client_limits_do_not_round_up_to_an_extra_logical_pixel() {
+        // 屏幕宽度、缩放、实际客户区宽度。后两例回转为 f64 时会比整像素略大。
+        for (width, scale, client) in [
+            (1920, 1.75, 1195),
+            (1920, 2.25, 992),
+            (1150, 1.75, 425),
+            (2081, 2.25, 1154),
+        ] {
+            let area = Area {
+                screen: rect(0, 0, width, 1080),
+                work: rect(0, 0, width, 1000),
+                scale,
+            };
+            let panel = (384.0_f32 * scale).round() as i32;
+            let left = width - area.gap() - panel;
+            let beside = Place::Beside(rect(left, 40, panel, 900));
+            let (limit, _) = area.limits(beside, (16, 39));
+            let physical = f64::from(limit) * f64::from(scale);
+            assert!(physical <= f64::from(client));
+            assert_eq!(physical.round() as i32, client);
+            let point = area.origin(beside, rect(0, 0, client + 16, 900), false);
+            assert_eq!(point.x + client + 16, left);
+            assert!(point.x >= area.gap());
         }
     }
 

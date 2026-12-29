@@ -1,0 +1,41 @@
+import { ScrollView } from "std-widgets.slint";
+import { App } from "state.slint";
+
+// 对话框和颜色选择器留在视口外，滚动时仍能操作。
+export component PageViewport inherits ScrollView {
+    in property <length> page-width;
+    in property <length> page-height;
+    width: 100%;
+    height: 100%;
+    content-width: root.page-width;
+    content-height: root.page-height;
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.page-width;
+        height: root.page-height;
+        @children
+    }
+}
+
+// 长错误说明只滚动正文，标题和确认按钮始终可见。
+export component DialogBody inherits ScrollView {
+    in property <color> foreground;
+    in property <length> font-size: 12px;
+    min-width: 0px;
+    min-height: 0px;
+    preferred-height: message.preferred-height;
+    max-height: message.preferred-height;
+    content-width: self.width;
+    content-height: message.preferred-height;
+    message := Text {
+        x: 0;
+        y: 0;
+        width: root.width - 6px;
+        text: App.dialog.body;
+        font-size: root.font-size;
+        color: root.foreground;
+        wrap: word-wrap;
+        accessible-role: text;
+    }
+}

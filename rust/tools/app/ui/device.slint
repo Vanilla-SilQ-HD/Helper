@@ -233,8 +233,9 @@ component Line inherits VerticalLayout {
         spacing: 6px;
         for text[i] in root.field.options: Rectangle {
             horizontal-stretch: 1;
-            preferred-width: 0px;
+            preferred-width: parent.tall ? 0px : caption.preferred-width;
             height: parent.tall ? 44px : 28px;
+            caption := Word { visible: false; x: 0; text: text; accessible-role: none; }
             Press {
                 width: 100%;
                 height: 100%;
@@ -310,10 +311,15 @@ export component DeviceWindow inherits Window {
     init => { Skin.classic = self.classic; }
     property <Field> picking;
     property <bool> picker-open;
-    property <length> unit: 42px;
+    // 键盘按同一比例缩小；空间不够并排时将设备图和设置上下排。
+    property <length> unit: clamp((App.work-width - 28px) / max(1, root.columns), 24px, 42px);
     property <length> main: max(450px, Gear.has-keys ? root.columns * root.unit + 28px : 0px);
-    width: root.main + (Gear.side.length > 0 ? 290px : 0px);
-    height: min(Gear.limit, max(left.preferred-height, body.preferred-height, root.picker-open ? picker.needed : 0px));
+    property <bool> stacked: Gear.side.length > 0 && root.main + 290px > App.work-width;
+    property <length> page-width: root.main + (Gear.side.length > 0 && !root.stacked ? 290px : 0px);
+    property <length> page-height: root.stacked ? left.preferred-height + body.preferred-height : max(left.preferred-height, body.preferred-height);
+    width: min(root.page-width, App.work-width);
+    height: min(App.work-height, max(root.page-height, root.picker-open ? picker.needed : 0px));
+    changed width => { App.resized(); }
     changed height => { App.resized(); }
     keys := FocusHome {
         key-pressed(event) => {
@@ -324,14 +330,15 @@ export component DeviceWindow inherits Window {
     ScrollView {
         width: 100%;
         height: 100%;
-        content-width: root.width;
-        content-height: max(left.preferred-height, body.preferred-height);
+        content-width: root.page-width;
+        content-height: root.page-height;
         left := VerticalLayout {
-            x: 0; y: 0; width: 290px;
+            x: 0; y: 0; width: root.stacked ? root.main : 290px;
             height: self.preferred-height;
             visible: Gear.side.length > 0;
             padding: 14px;
-            padding-right: 0px;
+            padding-right: root.stacked ? 14px : 0px;
+            padding-bottom: root.stacked ? 0px : 14px;
             // `pictureMouseLayout`
             if Gear.side.length > 0 && !Gear.has-keys: Rectangle {
                 height: 160px;
@@ -340,7 +347,9 @@ export component DeviceWindow inherits Window {
             for row in Gear.side: Line { field <=> row; name-width: 104px; pick(row) => { root.picking = row; root.picker-open = true; } }
         }
         body := VerticalLayout {
-            x: Gear.side.length > 0 ? 290px : 0px; y: 0; width: root.main;
+            x: Gear.side.length > 0 && !root.stacked ? 290px : 0px;
+            y: root.stacked ? left.preferred-height : 0px;
+            width: root.main;
             height: self.preferred-height;
             padding: 14px;
             if Gear.battery != "": HorizontalLayout {

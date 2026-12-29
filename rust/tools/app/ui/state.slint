@@ -628,13 +628,14 @@ export global Gear {
     callback drag(int, float, float);
     // 每更新一次加一，控件据此放弃没有被接受的值。
     in property <int> turn;
-    // 工作区高度，内容更长时滚动。
-    in property <length> limit: 900px;
     callback change(string, int);
     callback write(string, string);
 }
 
 export global App {
+    // 当前显示器工作区内可用的客户区尺寸（逻辑像素）。
+    in property <length> work-width: 16384px;
+    in property <length> work-height: 16384px;
     in property <Gauges> gauges: { cpu-temp: -1, gpu-temp: -1 };
     in property <Status> status: { gpu: -1, mode: -1, xgm: -1, xgm-light: -1, dimming: -1, screen-on: true, core-min: -250, core-max: 250, memory-min: -500, memory-max: 500, clock-min: 400, min-hz: 60, miniled: -1, hdr-control: -1, fhd: -1 };
     in-out property <Dialog> dialog;

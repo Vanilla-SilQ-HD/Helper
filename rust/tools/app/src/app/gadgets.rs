@@ -21,8 +21,6 @@ const PICTURE_FILTER: (&str, &str) = (
     "*.BMP;*.JPG;*.JPEG;*.PNG;*.GIF",
 );
 const PROFILE_FILTER: (&str, &str) = ("G-Helper Mouse Profile V1 (*.gmp1)", "*.gmp1");
-/// 按键图单位以外的边距和标题栏，算高度上限时留出来。
-const TITLE_BAR: f32 = 40.;
 
 type Options = (Arc<[String]>, ModelRc<SharedString>);
 
@@ -544,13 +542,6 @@ impl Core {
             let place = self.beside_main();
             if let Some(window) = &self.gadgets.window {
                 window.set_classic(self.prefs.classic);
-                let mut area = RECT::default();
-                unsafe {
-                    SystemParametersInfoW(SPI_GETWORKAREA, 0, (&raw mut area).cast(), 0);
-                }
-                let scale = window.window().scale_factor();
-                let height = (area.bottom - area.top) as f32 / scale - TITLE_BAR;
-                window.global::<Gear>().set_limit(height);
                 show(Some(window), place);
             }
             self.push();

@@ -1,11 +1,12 @@
 // 新版界面。每个数值旁都标明依据：已确认、沿用 G-Helper 的设定，或固件默认。
 import { ComboBox, LineEdit, Palette, ScrollView } from "std-widgets.slint";
-import { App, Busy, Change, CurvePoint, Extra, Words } from "state.slint";
+import { App, Busy, Change, CurvePoint, Extra, Reading, Words } from "state.slint";
 import { Swatch, ColorLayer } from "color.slint";
 import { Plot } from "chart.slint";
 import { GadgetButton } from "gadget.slint";
 import { DonateBadge } from "donate.slint";
 import { Clocks, Count, FocusHome, Grip, Hit, Power, Slide } from "input.slint";
+import { DialogBody, PageViewport } from "viewport.slint";
 
 export global Tone {
     out property <bool> dark: Palette.color-scheme != ColorScheme.light;
@@ -82,7 +83,7 @@ export component Act inherits Rectangle {
     in property <image> icon;
     property <length> shift: root.icon.width > 0 ? 9px : 0px;
     callback clicked();
-    if root.tip != "": Tooltip { Hint { text: root.tip; } }
+    if root.tip != "" || label.preferred-width > label.width: Tooltip { Hint { text: root.tip != "" ? root.tip : root.text; } }
     height: 28px;
     preferred-width: label.preferred-width + 2 * root.shift + (root.plain ? 8px : 24px);
     // 译文太长时缩短文字，不把旁边的控件挤出窗口。
@@ -103,15 +104,15 @@ export component Act inherits Rectangle {
     accessible-enabled: root.enabled;
     accessible-action-default => { touch.clicked(); }
     if root.shift > 0px: Image {
-        x: (parent.width - label.preferred-width) / 2 - 9px;
+        x: max(2px, (label.width - label.preferred-width) / 2);
         width: 14px;
         height: 14px;
         source: root.icon;
         colorize: label.color;
     }
     label := T {
-        x: root.shift;
-        width: parent.width;
+        x: 2 * root.shift;
+        width: parent.width - self.x;
         text: root.text;
         horizontal-alignment: center;
         overflow: elide;
@@ -169,6 +170,7 @@ export component Pick inherits Rectangle {
     property <length> squeeze: touch.pressed && (root.held || touch.over == root.shown) ? 3.5px : 2px;
     // 选中的文字要留在胶囊框内：最长的一个放不下时，一起缩小字号，还放不下才缩短。
     property <length> size: 12.5px * Math.clamp((root.cell - 8px) / names.preferred-width, 0.84, 1);
+    out property <length> fitted-width: (names.preferred-width * 0.86 + 9px) * root.model.length;
     animate squeeze { enabled: Tone.moves; duration: 120ms; easing: ease-out; }
 
     changed index => { root.wanted = -1; }
@@ -223,6 +225,7 @@ export component Pick inherits Rectangle {
             x: 4px;
             width: parent.width - 8px;
             text: text;
+            wrap: root.height >= 36px ? word-wrap : no-wrap;
             horizontal-alignment: center;
             overflow: elide;
             font-size: root.size;
@@ -247,7 +250,9 @@ export component Pick inherits Rectangle {
         enabled: root.enabled;
         mouse-cursor: root.held ? grabbing : pointer;
         property <int> over: min(root.last, max(0, floor(self.mouse-x / root.cell)));
-        if root.enabled && root.tips.length > 0: Tooltip { Hint { text: root.tips[touch.over]; } }
+        if root.enabled && (root.tips.length > 0 || names.preferred-width * 0.84 > root.cell - 8px): Tooltip {
+            Hint { text: root.tips.length > 0 ? root.tips[touch.over] : root.model[touch.over]; }
+        }
         property <bool> ready;
         property <length> before;
         property <float> speed;
@@ -351,8 +356,8 @@ component Group inherits VerticalLayout {
     spacing: 4px;
     HorizontalLayout {
         spacing: 6px;
-        T { text: root.title; font-weight: 600; horizontal-stretch: 0; overflow: elide; }
-        T { text: root.value; horizontal-stretch: 1; overflow: elide; }
+        T { text: root.title; font-weight: 600; horizontal-stretch: 0; wrap: word-wrap; }
+        T { text: root.value; horizontal-stretch: 1; wrap: word-wrap; }
         if root.proof != "": Proof { level: root.level; text: root.proof; }
     }
     @children
@@ -366,7 +371,7 @@ component Amount inherits Count {
     empty: 0;
     digits: self.now == 0 ? "" : self.now;
     idle: self.digits;
-    height: 30px;
+    height: 32px;
     HorizontalLayout {
         spacing: 6px;
         LineEdit {
@@ -408,8 +413,8 @@ component Dial inherits HorizontalLayout {
     callback committed <=> range.committed;
     callback scrolled <=> range.scrolled;
     spacing: 8px;
-    height: 24px;
-    T { width: 66px; text: root.name; font-size: 12px; color: Tone.quiet; overflow: elide; }
+    min-height: max(24px, caption.preferred-height, amount.preferred-height);
+    caption := T { width: 72px; text: root.name; font-size: 12px; color: Tone.quiet; wrap: word-wrap; }
     range := Range {
         horizontal-stretch: 1;
         label: root.label;
@@ -422,11 +427,11 @@ component Dial inherits HorizontalLayout {
         enabled: root.enabled;
         accent: root.accent;
     }
-    T {
-        width: 62px;
+    amount := T {
+        width: max(62px, min(112px, self.preferred-width));
         horizontal-alignment: right;
         font-size: 12px;
-        overflow: elide;
+        wrap: word-wrap;
         text: root.shown != "" ? root.shown : root.none ? @tr("None") : (root.centred && range.value > 0 ? "+" : "") + range.value + root.unit;
     }
 }
@@ -444,10 +449,20 @@ component ExtraDial inherits Dial {
     committed(v) => { App.act("extra", root.item.id, v); }
 }
 
+component ReadingCell inherits HorizontalLayout {
+    in property <Reading> item;
+    min-height: max(26px, name.preferred-height, reading.preferred-height);
+    spacing: 12px;
+    name := T { width: 114px; text: root.item.name; color: Tone.quiet; font-size: 12.5px; wrap: word-wrap; }
+    reading := T { text: root.item.value; font-size: 12.5px; horizontal-stretch: 1; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+}
+
 component Entry inherits Rectangle {
+    in property <length> line-width;
+    property <bool> stacked: root.line-width < 400px;
     in property <Change> change;
     in property <int> index;
-    height: 25px;
+    min-height: 25px;
     HorizontalLayout {
         spacing: 10px;
         T { width: 38px; text: root.change.time; color: Tone.quiet; font-size: 12px; }
@@ -461,9 +476,14 @@ component Entry inherits Rectangle {
                 border-color: root.change.state == 0 ? Tone.sure : root.change.state == 1 ? Tone.ask : Tone.quiet;
             }
         }
-        T { width: 150px; text: root.change.what; font-weight: 600; font-size: 12.5px; overflow: elide; }
-        T { width: 170px; text: Words.changed(root.change); font-size: 12.5px; overflow: elide; }
-        T { text: root.change.proof; color: root.change.state == 1 ? Tone.ask : Tone.quiet; font-size: 12px; horizontal-stretch: 1; overflow: elide; min-width: 40px; }
+        if !root.stacked: T { width: min(150px, root.line-width * 0.22); text: root.change.what; font-weight: 600; font-size: 12.5px; wrap: word-wrap; }
+        if !root.stacked: T { width: min(170px, root.line-width * 0.24); text: Words.changed(root.change); font-size: 12.5px; wrap: word-wrap; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            if root.stacked: T { text: root.change.what + "  " + Words.changed(root.change); font-weight: 600; font-size: 12.5px; wrap: word-wrap; }
+            T { text: root.change.proof; color: root.change.state == 1 ? Tone.ask : Tone.quiet; font-size: 12px; wrap: word-wrap; }
+        }
         if root.change.undoable: VerticalLayout {
             alignment: center;
             Act { height: 22px; plain: true; text: @tr("Undo"); enabled: App.status.writable; clicked => { App.undo(root.index); } }
@@ -482,7 +502,7 @@ component Sheet inherits Rectangle {
         padding: 14px;
         spacing: 10px;
         alignment: start;
-        T { text: root.title; font-weight: 600; }
+        T { text: root.title; font-weight: 600; wrap: word-wrap; }
         @children
     }
 }
@@ -633,7 +653,7 @@ component Line inherits HorizontalLayout {
     in property <int> level;
     in property <string> proof;
     out property <bool> asked: hover.has-hover && root.proof != "";
-    height: 30px;
+    height: max(30px, caption.preferred-height);
     spacing: 8px;
     in property <length> name-width: 122px;
     Rectangle {
@@ -641,7 +661,7 @@ component Line inherits HorizontalLayout {
         accessible-role: text;
         accessible-label: root.title + " " + root.value;
         accessible-description: root.proof;
-        HorizontalLayout {
+        caption := HorizontalLayout {
             spacing: 6px;
             if root.proof != "": VerticalLayout {
                 alignment: center;
@@ -654,7 +674,7 @@ component Line inherits HorizontalLayout {
                     background: root.level == 1 ? Tone.sure : transparent;
                 }
             }
-            T { text: root.title; font-size: 12.5px; horizontal-stretch: 0; overflow: elide; }
+            T { text: root.title; font-size: 12.5px; horizontal-stretch: 0; wrap: word-wrap; }
             T { text: root.value; font-size: 12.5px; color: Tone.quiet; horizontal-stretch: 1; }
         }
         hover := TouchArea { }
@@ -685,7 +705,7 @@ component Listed inherits VerticalLayout {
     horizontal-stretch: 1;
     preferred-width: 0px;
     spacing: 3px;
-    T { text: root.label; font-size: 12px; color: Tone.quiet; overflow: elide; }
+    T { text: root.label; font-size: 12px; color: Tone.quiet; wrap: word-wrap; }
     ModeBox {
         height: 30px;
         min-width: 0px;
@@ -702,7 +722,7 @@ component AskSheet inherits Rectangle {
     if App.dialog.open: Rectangle {
         x: 6px;
         width: parent.width - 12px;
-        height: max(108px, ask.preferred-height);
+        height: min(parent.height - 12px, max(108px, ask.preferred-height));
         property <float> up: 0;
         init => { self.up = 1; }
         animate up { enabled: Tone.moves; duration: 340ms; easing: cubic-bezier(0.32, 0.72, 0, 1); }
@@ -717,7 +737,7 @@ component AskSheet inherits Rectangle {
             spacing: 6px;
             alignment: center;
             if App.dialog.title != "": T { text: App.dialog.title; font-size: 14px; font-weight: 600; wrap: word-wrap; }
-            T { text: App.dialog.body; font-size: 12.5px; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+            DialogBody { foreground: Tone.ink; font-size: 12.5px; }
             HorizontalLayout {
                 padding-top: 4px;
                 spacing: 8px;
@@ -730,9 +750,34 @@ component AskSheet inherits Rectangle {
     }
 }
 
+component ModernFrame inherits Window {
+    in-out property <int> picking: -1;
+    in property <length> page-height;
+    in property <length> page-width;
+    property <bool> covered: self.picking >= 0 || App.dialog.open;
+    forward-focus: keys;
+    changed covered => { if (!self.covered) { keys.focus(); } }
+    in property <string> escape-action;
+    keys := FocusHome {
+        key-pressed(event) => {
+            if (event.text == Key.Escape && root.picking >= 0) { colors.cancel(); return accept; }
+            if (event.text == Key.Escape && !App.dialog.open) { App.open-window(root.escape-action); return accept; }
+            reject
+        }
+    }
+    public function scroll-to-top() { viewport.content-y = 0px; }
+    viewport := PageViewport {
+        page-width: root.page-width;
+        page-height: root.page-height;
+        @children
+    }
+    colors := ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Tone.raised; fore: Tone.ink; line: Tone.line; }
+    AskSheet { }
+}
+
 // 点托盘图标时弹出的面板，固定在工作区右下角，不能拖动。操作与源码的主窗口一样：日常
 // 选项都在这里，曲线、设置和读数在旁边展开，再按一次收起。
-export component ModernPanel inherits Window {
+export component ModernPanel inherits ModernFrame {
     title: Words.window-title(App.status);
     icon: @image-url("icons/app.png");
     background: Tone.panel;
@@ -740,21 +785,32 @@ export component ModernPanel inherits Window {
     default-font-size: 13px;
     always-on-top: App.status.topmost;
     no-frame: true;
-    width: 384px;
-    height: body.preferred-height;
-    changed height => { App.resized(); }
-    forward-focus: keys;
+    // 每次更新温度都会改变 gauges。电池文字和面板尺寸不变时，不让整页和滚动条都重绘。
+    property <{power: string, charge: float}> battery: { power: App.gauges.power-flow, charge: App.gauges.charge };
+    property <{power: string, charge: float}> header;
+    property <{w: length, h: length}> measured: { w: max(384px, ceil(body.min-width / 1px) * 1px), h: body.preferred-height };
+    property <{w: length, h: length}> fitted;
+    init => { root.header = root.battery; root.fitted = root.measured; }
+    changed battery => { root.header = root.battery; }
+    changed measured => { root.fitted = root.measured; }
+    page-width: root.fitted.w;
+    page-height: root.fitted.h;
+    width: min(root.page-width, App.work-width);
+    height: min(root.page-height, App.work-height);
+    escape-action: "hide";
     property <bool> dark: Tone.dark;
     changed dark => {
         App.themed(self.dark);
     }
 
     property <bool> on: App.status.writable;
-    in-out property <int> picking: -1;
-    // 颜色选择器或问题关掉后把焦点拿回来，Esc 才继续有用。
-    property <bool> covered: self.picking >= 0 || App.dialog.open;
-    changed covered => { if (!self.covered) { keys.focus(); } }
     property <bool> changed-before: App.changes.length > 0;
+    property <bool> mode-list: App.custom-modes.length > 3 || (custom-names.preferred-width * 0.86 + 9px) * App.custom-modes.length > 360px;
+    custom-names := VerticalLayout {
+        x: 0;
+        visible: false;
+        for name in App.custom-modes: T { text: name; font-size: 12.5px; font-weight: 600; accessible-role: none; }
+    }
     property <string> hint: App.busy != Busy.none ? App.busy-text : gpu.asked ? gpu.proof : root.screen-proof != "" ? root.screen-proof : keyboard.asked ? keyboard.proof : charge.asked ? charge.proof : "";
     property <string> screen-proof;
     // 最高刷新率不高于最低时没有刷新率这一行。
@@ -763,24 +819,17 @@ export component ModernPanel inherits Window {
         level == 1 ? @tr("Confirmed") : level == 2 ? @tr("Firmware default") : level == 3 ? @tr("Applied") : @tr("Saved, not applied yet")
     }
 
-    keys := FocusHome {
-        key-pressed(event) => {
-            if (event.text == Key.Escape && root.picking >= 0) { colors.cancel(); return accept; }
-            if (event.text == Key.Escape && !App.dialog.open) { App.open-window("hide"); return accept; }
-            reject
-        }
-    }
-
+    default-text := T { x: 0; visible: false; text: @tr("Default"); font-size: 14px; accessible-role: none; }
     body := VerticalLayout {
         padding: 12px;
         spacing: 7px;
         HorizontalLayout {
-            height: 18px;
+            min-height: 18px;
             spacing: 8px;
-            T { text: App.status.model; font-weight: 600; horizontal-stretch: 1; overflow: elide; min-width: 0px; }
-            T { text: App.gauges.power-flow; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0; }
-            if App.gauges.charge > 0: T {
-                text: @tr("Battery") + " " + App.gauges.charge.round() + "%"; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0;
+            T { text: App.status.model; font-weight: 600; horizontal-stretch: 1; wrap: word-wrap; min-width: 0px; }
+            T { text: root.header.power; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0; }
+            if root.header.charge > 0: T {
+                text: @tr("Battery") + " " + root.header.charge.round() + "%"; font-size: 12px; color: Tone.quiet; horizontal-stretch: 0;
                 if App.gauges.health != "": Tooltip { Hint { text: @tr("Battery Health") + ": " + App.gauges.health; } }
             }
         }
@@ -804,6 +853,7 @@ export component ModernPanel inherits Window {
             height: 40px;
             spacing: 8px;
             Pick {
+                min-width: self.fitted-width;
                 horizontal-stretch: 1;
                 height: 40px;
                 label: @tr("Performance mode");
@@ -812,10 +862,10 @@ export component ModernPanel inherits Window {
                 enabled: root.on;
                 selected(i) => { App.act("mode", i == 0 ? 2 : i - 1, 0); }
             }
-            Act { height: 40px; primary: App.status.side == 0; text: @tr("Fans + Power"); clicked => { App.open-window("full"); } }
+            Act { height: 40px; min-width: self.preferred-width; primary: App.status.side == 0; text: @tr("Fans + Power"); clicked => { App.open-window("full"); } }
         }
-        // 有自定义模式时多一行；三个以内直接按，再多就用列表。
-        if App.custom-modes.length > 0 && App.custom-modes.length <= 3: Pick {
+        // 自定义名称太长时也用列表，避免几个模式只剩下相同的开头。
+        if App.custom-modes.length > 0 && !root.mode-list: Pick {
             height: 30px;
             label: @tr("Custom modes");
             model: App.custom-modes;
@@ -823,8 +873,8 @@ export component ModernPanel inherits Window {
             enabled: root.on;
             selected(i) => { App.act("mode-pick", i + 3, 0); }
         }
-        if App.custom-modes.length > 3: ModeBox {
-            height: 30px;
+        if root.mode-list: ModeBox {
+            height: 32px;
             accessible-label: @tr("Custom modes");
             enabled: root.on;
             model: App.custom-modes;
@@ -848,6 +898,7 @@ export component ModernPanel inherits Window {
             if App.status.ally: VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; primary: App.status.fps-limited; text: App.status.fps-limit; enabled: root.on; clicked => { App.act("fps-limit", 0, 0); } } }
             if App.status.ally: VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; primary: App.status.auto-tdp; text: "AutoTDP"; enabled: root.on; clicked => { App.act("auto-tdp", 0, 0); } } }
             if !App.status.ally: Pick {
+                min-width: self.fitted-width;
                 horizontal-stretch: 1;
                 label: @tr("GPU Mode");
                 model: !App.status.mux-supported ? [@tr("Eco"), @tr("Standard"), @tr("Optimized")]
@@ -896,6 +947,7 @@ export component ModernPanel inherits Window {
             level: 1;
             proof: App.status.hz <= 0 ? "" : App.status.screen-auto ? @tr("Fast only when plugged in") : @tr("Read from Windows");
             if root.rates: Pick {
+                min-width: self.fitted-width;
                 horizontal-stretch: 1;
                 tips: [Words.screen-tip(0, App.status), Words.screen-tip(1, App.status), Words.screen-tip(2, App.status)];
                 label: @tr("Screen");
@@ -913,6 +965,7 @@ export component ModernPanel inherits Window {
             if App.status.fhd >= 0: VerticalLayout { horizontal-stretch: 1; alignment: center; Act { height: 30px; text: App.status.fhd > 0 ? "FHD" : "UHD"; tip: Words.screen-tip(3, App.status); enabled: root.on; clicked => { App.act("fhd", 0, 0); } } }
         }
         if App.status.dimming >= 0: Line {
+            name-width: 170px;
             title: @tr("Flicker-free Dimming");
             value: App.status.dimming + "%";
             Range {
@@ -945,7 +998,7 @@ export component ModernPanel inherits Window {
             ComboBox {
                 horizontal-stretch: 1;
                 preferred-width: 0px;
-                min-width: 0px;
+                min-width: max(110px, default-text.preferred-width + 44px);
                 accessible-label: @tr("Visual Mode");
                 enabled: root.on;
                 property <int> actual: App.status.visual;
@@ -960,7 +1013,7 @@ export component ModernPanel inherits Window {
             ComboBox {
                 horizontal-stretch: 1;
                 preferred-width: 0px;
-                min-width: 0px;
+                min-width: 110px;
                 accessible-label: @tr("Color Temperature");
                 enabled: root.on && (App.status.vivo || App.status.visual != 9);
                 property <int> actual: App.status.visual-temp;
@@ -979,6 +1032,7 @@ export component ModernPanel inherits Window {
             title: App.status.matrix == 2 ? "Slash" : @tr("Anime Matrix");
             ModeBox {
                 horizontal-stretch: 1;
+                min-width: 96px;
                 accessible-label: @tr("Brightness");
                 enabled: root.on;
                 model: [@tr("Matrix" => "Off"), @tr("Dim"), @tr("Matrix" => "Medium"), @tr("Bright")];
@@ -987,6 +1041,7 @@ export component ModernPanel inherits Window {
             }
             ModeBox {
                 horizontal-stretch: 1;
+                min-width: 92px;
                 accessible-label: App.status.matrix == 2 ? "Slash" : @tr("Anime Matrix");
                 enabled: root.on;
                 model: Words.matrix-modes(App.status.matrix == 2);
@@ -1001,6 +1056,7 @@ export component ModernPanel inherits Window {
             proof: root.proof-text(App.status.key-proof);
             Pick {
                 horizontal-stretch: 1;
+                min-width: self.fitted-width;
                 label: @tr("Keyboard brightness");
                 model: [@tr("Off"), @tr("Low"), @tr("Mid"), @tr("Max")];
                 index: App.status.key-level;
@@ -1012,6 +1068,7 @@ export component ModernPanel inherits Window {
             height: 30px;
             spacing: 6px;
             if App.status.key-effects && App.light-modes.length <= 3: Pick {
+                min-width: self.fitted-width;
                 horizontal-stretch: 1;
                 label: @tr("Keyboard light");
                 model: App.light-modes;
@@ -1029,8 +1086,8 @@ export component ModernPanel inherits Window {
             }
             if App.status.key-color: Swatch { width: 30px; slot: 0; label: @tr("Color") + " 1"; enabled: root.on; line: Tone.quiet; clicked => { if (App.status.key-custom) { App.open-window("laptop-keys"); } else { root.picking = 0; } } }
             if App.status.key-color2: Swatch { width: 30px; slot: 1; label: @tr("Color") + " 2"; enabled: root.on; line: Tone.quiet; clicked => { root.picking = 1; } }
-            Act { height: 30px; horizontal-stretch: App.status.key-effects ? 0 : 1; primary: App.status.fn-lock == 1; text: "FN-Lock"; enabled: root.on && App.status.fn-lock >= 0; clicked => { App.act("fn-lock", App.status.fn-lock == 1 ? 0 : 1, 0); } }
-            Act { height: 30px; horizontal-stretch: App.status.key-effects ? 0 : 1; primary: App.status.overlay; text: @tr("Overlay"); clicked => { App.act("overlay", App.status.overlay ? 0 : 1, 0); } }
+            Act { height: 30px; min-width: self.preferred-width; horizontal-stretch: App.status.key-effects ? 0 : 1; primary: App.status.fn-lock == 1; text: "FN-Lock"; enabled: root.on && App.status.fn-lock >= 0; clicked => { App.act("fn-lock", App.status.fn-lock == 1 ? 0 : 1, 0); } }
+            Act { height: 30px; min-width: self.preferred-width; horizontal-stretch: App.status.key-effects ? 0 : 1; primary: App.status.overlay; text: @tr("Overlay"); clicked => { App.act("overlay", App.status.overlay ? 0 : 1, 0); } }
         }
         if App.status.dynamic-lighting: Act {
             height: 24px;
@@ -1117,24 +1174,36 @@ export component ModernPanel inherits Window {
         }
     }
 
-    colors := ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Tone.raised; fore: Tone.ink; line: Tone.line; }
-    AskSheet { }
 }
 
 // 面板旁边展开的窗口。面板一直在，所以这里不重复面板上的选项。
-export component ModernWindow inherits Window {
+export component ModernWindow inherits ModernFrame {
     title: root.page == 0 ? @tr("Fans + Power") : root.page == 1 ? @tr("Settings") : @tr("All readings");
     icon: @image-url("icons/app.png");
     background: Tone.ground;
     default-font-family: App.status.font != "" ? App.status.font : "Bahnschrift";
     default-font-size: 13px;
     always-on-top: App.status.topmost;
-    forward-focus: keys;
-    preferred-width: 690px;
-    preferred-height: max(610px, body.min-height);
-    min-width: 690px;
-    // 功耗项目多的机型需要更高的窗口，不能靠压扁曲线放下。
-    min-height: max(560px, body.min-height);
+    escape-action: "close";
+    preferred-width: min(690px, App.work-width);
+    preferred-height: min(App.work-height, max(610px, body.min-height));
+    min-width: min(690px, App.work-width);
+    max-width: App.work-width;
+    min-height: min(App.work-height, 560px);
+    max-height: App.work-height;
+    page-width: max(340px, root.width > 0px ? root.width : root.preferred-width);
+    page-height: max(root.height, body.min-height);
+    property <bool> compact: root.page-width < 680px;
+    property <bool> mode-above: root.page-width < 480px && App.status.mode > 2;
+    property <length> sheet-width: root.compact ? root.page-width - 28px : (root.page-width - 38px) / 2;
+    property <length> power-width: root.compact ? root.page-width - 56px : (root.page-width - 82px) / 2;
+    custom-text := T {
+        x: 0;
+        visible: false;
+        text: Words.key-actions(App.status.key-kind)[18];
+        font-size: 14px;
+        accessible-role: none;
+    }
     property <bool> dark: Tone.dark;
     changed dark => {
         App.themed(self.dark);
@@ -1145,22 +1214,12 @@ export component ModernWindow inherits Window {
     changed mode => { root.renaming = false; }
     // 0 风扇和功耗、1 设置、2 全部读数。
     in-out property <int> page;
+    changed page => { root.scroll-to-top(); }
     // 设置页：0 自动化和按键，1 灯光和 Windows，2 浮层。
     in-out property <int> sheet;
+    changed sheet => { root.scroll-to-top(); }
     property <bool> on: App.status.writable;
-    in-out property <int> picking: -1;
-    // 颜色选择器或问题关掉后把焦点拿回来，Esc 才继续有用。
-    property <bool> covered: self.picking >= 0 || App.dialog.open;
-    changed covered => { if (!self.covered) { keys.focus(); } }
     property <color> fan-tint: root.fan == 0 ? Tone.cpu : root.fan == 1 ? Tone.gpu : root.fan == 3 ? #e08a00 : Tone.cpu;
-
-    keys := FocusHome {
-        key-pressed(event) => {
-            if (event.text == Key.Escape && root.picking >= 0) { colors.cancel(); return accept; }
-            if (event.text == Key.Escape && !App.dialog.open) { App.open-window("close"); return accept; }
-            reject
-        }
-    }
 
     body := VerticalLayout {
         padding: 14px;
@@ -1173,28 +1232,41 @@ export component ModernWindow inherits Window {
             VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 10px;
-                HorizontalLayout {
-                    height: 30px;
+                if root.mode-above: T { text: @tr("Performance mode"); font-weight: 600; }
+                FlexboxLayout {
+                    alignment: stretch;
+                    cross-axis-alignment: center;
                     spacing: 8px;
-                    T { text: @tr("Performance mode"); font-weight: 600; horizontal-stretch: 0; }
-                    if !root.renaming: ModeBox {
+                    HorizontalLayout {
+                        height: 32px;
+                        spacing: 8px;
                         horizontal-stretch: 1;
-                        accessible-label: @tr("Performance mode");
-                        enabled: root.on;
-                        model: App.modes;
-                        actual: App.status.mode-index;
-                        chosen(i) => { App.act("mode-pick", i, 0); }
+                        preferred-width: root.compact && App.status.mode > 2 ? root.page-width - 28px : 320px;
+                        if !root.mode-above: T { text: @tr("Performance mode"); font-weight: 600; horizontal-stretch: 0; }
+                        if !root.renaming: ModeBox {
+                            horizontal-stretch: 1;
+                            accessible-label: @tr("Performance mode");
+                            enabled: root.on;
+                            model: App.modes;
+                            actual: App.status.mode-index;
+                            chosen(i) => { App.act("mode-pick", i, 0); }
+                        }
+                        if root.renaming: LineEdit {
+                            horizontal-stretch: 1;
+                            accessible-label: @tr("Rename");
+                            init => { self.text = App.status.mode-name; self.focus(); self.select-all(); }
+                            edited(text) => { App.rename-mode(text); }
+                            accepted => { root.renaming = false; }
+                        }
                     }
-                    if root.renaming: LineEdit {
-                        horizontal-stretch: 1;
-                        accessible-label: @tr("Rename");
-                        init => { self.text = App.status.mode-name; self.focus(); self.select-all(); }
-                        edited(text) => { App.rename-mode(text); }
-                        accepted => { root.renaming = false; }
+                    HorizontalLayout {
+                        alignment: end;
+                        horizontal-stretch: 0;
+                        spacing: 8px;
+                        if App.status.mode > 2: Act { height: 30px; text: root.renaming ? @tr("Done") : @tr("Rename"); clicked => { root.renaming = !root.renaming; } }
+                        if App.status.mode > 2: Act { height: 30px; text: @tr("Remove"); enabled: root.on; clicked => { App.act("mode-remove", 0, 0); } }
+                        Act { height: 30px; text: @tr("Add"); enabled: root.on; clicked => { App.act("mode-add", 0, 0); } }
                     }
-                    if App.status.mode > 2: Act { height: 30px; text: root.renaming ? @tr("Done") : @tr("Rename"); clicked => { root.renaming = !root.renaming; } }
-                    if App.status.mode > 2: Act { height: 30px; text: @tr("Remove"); enabled: root.on; clicked => { App.act("mode-remove", 0, 0); } }
-                    Act { height: 30px; text: @tr("Add"); enabled: root.on; clicked => { App.act("mode-add", 0, 0); } }
                 }
                 Rectangle {
                     vertical-stretch: 1;
@@ -1203,9 +1275,11 @@ export component ModernWindow inherits Window {
                     VerticalLayout {
                         padding: 14px;
                         spacing: 8px;
-                        HorizontalLayout {
+                        FlexboxLayout {
                             spacing: 10px;
-                            height: 30px;
+                            spacing-vertical: 6px;
+                            alignment: stretch;
+                            cross-axis-alignment: center;
                             T { text: @tr("Fan curve"); font-weight: 600; }
                             Pick {
                                 width: App.status.has-xgm-fan ? 190px : 128px;
@@ -1214,14 +1288,21 @@ export component ModernWindow inherits Window {
                                 index: root.fan == 3 && !App.status.has-mid ? 2 : root.fan;
                                 selected(i) => { root.fan = i == 2 && !App.status.has-mid ? 3 : i; }
                             }
-                            Rectangle { horizontal-stretch: 1; }
-                            if App.status.can-calibrate: Act { plain: true; text: @tr("Calibrate"); enabled: root.on && App.busy == Busy.none; clicked => { App.act("calibrate", 0, 0); } }
-                            Act { plain: true; text: @tr("Factory Defaults"); enabled: root.on; clicked => { App.act("fans-factory", 0, 0); } }
-                            Act { primary: App.status.apply-fans; accent: root.fan-tint; text: App.status.apply-fans ? @tr("Curve in use") : @tr("Use this curve"); enabled: root.on; clicked => { App.act("apply-fans", App.status.apply-fans ? 0 : 1, 0); } }
+                            FlexboxLayout {
+                                alignment: end;
+                                horizontal-stretch: 1;
+                                spacing: 10px;
+                                spacing-vertical: 6px;
+                                if App.status.can-calibrate: Act { plain: true; text: @tr("Calibrate"); enabled: root.on && App.busy == Busy.none; clicked => { App.act("calibrate", 0, 0); } }
+                                Act { plain: true; text: @tr("Factory Defaults"); enabled: root.on; clicked => { App.act("fans-factory", 0, 0); } }
+                                Act { primary: App.status.apply-fans; accent: root.fan-tint; text: App.status.apply-fans ? @tr("Curve in use") : @tr("Use this curve"); enabled: root.on; clicked => { App.act("apply-fans", App.status.apply-fans ? 0 : 1, 0); } }
+                            }
                         }
                         area := Rectangle {
                             vertical-stretch: 1;
-                            min-height: 130px;
+                            // 窄窗口里，实时读数和图例放在横轴下方，避免挡住曲线和拖动点。
+                            property <length> footer: root.page-width < 480px ? 42px : 0px;
+                            min-height: 130px + self.footer;
                             property <[string]> speeds: root.fan == 0 ? App.cpu-rpm : root.fan == 1 ? App.gpu-rpm : root.fan == 2 ? App.mid-rpm : App.xgm-rpm;
                             // 点纵轴切换转速和百分比。
                             Hit { x: 0; width: 38px; mouse-cursor: pointer; clicked => { App.act("chart-rpm", 0, 0); } }
@@ -1231,18 +1312,19 @@ export component ModernWindow inherits Window {
                                 text: area.speeds.length > i * 2 ? area.speeds[i * 2] : ""; font-size: 11px; color: Tone.quiet;
                             }
                             for i in 10: T {
-                                x: plot.x + plot.width * i / 9 - 20px; y: parent.height - 16px; width: 40px; height: 16px;
+                                x: plot.x + plot.width * i / 9 - 20px; y: parent.height - 16px - area.footer; width: 40px; height: 16px;
+                                visible: plot.width >= 292px || i == 0 || Math.mod(i, 2) == 1;
                                 horizontal-alignment: center;
                                 text: Words.degrees(20 + i * 10) + (i == 9 ? Words.unit() : "°"); font-size: 11px; color: Tone.quiet;
                             }
                             plot := Plot {
-                                x: 42px; y: 8px; width: parent.width - 60px; height: parent.height - 30px;
+                                x: 42px; y: 8px; width: parent.width - 60px; height: parent.height - 30px - area.footer;
                                 fan: root.fan;
                                 points: root.fan == 0 ? App.cpu-curve : root.fan == 1 ? App.gpu-curve : root.fan == 2 ? App.mid-curve : App.xgm-curve;
                                 floor-points: root.fan == 0 ? App.cpu-floor : root.fan == 1 ? App.gpu-floor : root.fan == 2 ? App.mid-floor : [];
                                 floor-alpha: 0.12;
                                 ground: Tone.panel;
-                                floor-label: @tr("Firmware minimum speed");
+                                floor-label: area.footer > 0 ? "" : @tr("Firmware minimum speed");
                                 floor-ink: Tone.quiet;
                                 trail: root.fan == 0 ? App.cpu-trail : root.fan == 1 ? App.gpu-trail : root.fan == 2 ? App.mid-trail : [];
                                 live-temp: root.fan == 3 ? -1 : root.fan != 1 ? App.gauges.cpu-temp : App.gauges.gpu-temp;
@@ -1257,13 +1339,18 @@ export component ModernWindow inherits Window {
                                 enabled: root.on;
                             }
                             property <int> tip: plot.tip;
-                            if plot.held >= 0 || plot.hovered >= 0: T {
-                                x: plot.x + 8px; y: plot.y + 6px; width: self.preferred-width; height: 16px;
-                                text: @tr("Hold SHIFT to drag all points together"); font-size: 11px; color: Tone.quiet;
-                            }
-                            if plot.held < 0 && plot.hovered < 0 && App.fans-result != "": T {
-                                x: plot.x + 8px; y: plot.y + 6px; width: self.preferred-width; height: 16px;
-                                text: App.fans-result; font-size: 11px; color: Tone.ask;
+                            T {
+                                property <bool> hint: plot.held >= 0 || plot.hovered >= 0;
+                                x: area.footer > 0 ? (note.show ? note.width + 8px : 0px) : plot.x + 8px;
+                                y: area.footer > 0 ? parent.height - area.footer : plot.y + 6px;
+                                width: parent.width - self.x;
+                                height: area.footer > 0 ? area.footer : max(16px, self.preferred-height);
+                                horizontal-alignment: area.footer > 0 ? right : left;
+                                wrap: word-wrap;
+                                text: self.hint ? @tr("Hold SHIFT to drag all points together") : App.fans-result != "" ? App.fans-result
+                                    : area.footer > 0 && plot.floor-points.length == 8 && plot.floor-points[7].percent >= 12 ? @tr("Firmware minimum speed") : "";
+                                font-size: 11px;
+                                color: !self.hint && App.fans-result != "" ? Tone.ask : Tone.quiet;
                             }
                             // 图上唯一的文字：当前工作点，或正在拖的点。
                             note := Rectangle {
@@ -1271,8 +1358,11 @@ export component ModernWindow inherits Window {
                                 property <bool> show: area.tip >= 0 || (root.fan == 0 ? App.cpu-fan-percent : root.fan == 1 ? App.gpu-fan-percent : root.fan == 2 ? App.mid-fan-percent : -1) >= 0;
                                 property <float> temp: area.tip >= 0 ? plot.points[area.tip].temp : max(20, root.fan != 1 ? App.gauges.cpu-temp : App.gauges.gpu-temp);
                                 property <float> percent: area.tip >= 0 ? plot.points[area.tip].percent : (root.fan == 0 ? App.cpu-fan-percent : root.fan == 1 ? App.gpu-fan-percent : root.fan == 2 ? App.mid-fan-percent : -1);
-                                x: (plot.x + plot.width * (self.temp - 20) / 90 + 14px).min(parent.width - self.width);
-                                y: (plot.y + plot.height * (1 - self.percent / 100) - 32px).max(0px);
+                                // 曲线向右上方延伸，优先把读数放在点的左上方。
+                                property <length> point-x: plot.x + plot.width * (self.temp - 20) / 90;
+                                x: area.footer > 0 ? 0px : self.point-x - plot.x >= self.width + 14px
+                                    ? self.point-x - self.width - 14px : min(self.point-x + 14px, parent.width - self.width);
+                                y: area.footer > 0 ? parent.height - (area.footer + self.height) / 2 : (plot.y + plot.height * (1 - self.percent / 100) - 32px).max(0px);
                                 width: note-text.preferred-width + 14px;
                                 height: 22px;
                                 border-radius: 2px;
@@ -1290,14 +1380,13 @@ export component ModernWindow inherits Window {
                 Rectangle {
                     background: Tone.panel;
                     border-radius: 9px;
-                    HorizontalLayout {
+                    FlexboxLayout {
                         padding: 14px;
                         padding-top: 11px;
                         padding-bottom: 11px;
-                        spacing: 26px;
+                        spacing: root.compact ? 12px : 26px;
                         VerticalLayout {
-                            horizontal-stretch: 1;
-                            preferred-width: 0px;
+                            width: root.power-width;
                             alignment: start;
                             spacing: 5px;
                             if App.status.power-known: Group {
@@ -1384,7 +1473,9 @@ export component ModernWindow inherits Window {
                                     enabled: root.on;
                                     committed(v) => { App.act("igpu-undervolt", v, 0); }
                                 }
-                                HorizontalLayout {
+                                FlexboxLayout {
+                                    alignment: stretch;
+                                    cross-axis-alignment: center;
                                     spacing: 6px;
                                     Switch {
                                         horizontal-stretch: 1;
@@ -1400,8 +1491,7 @@ export component ModernWindow inherits Window {
                             }
                         }
                         VerticalLayout {
-                            horizontal-stretch: 1;
-                            preferred-width: 0px;
+                            width: root.power-width;
                             alignment: start;
                             spacing: 5px;
                             if App.status.clocks-known: Group {
@@ -1489,10 +1579,13 @@ export component ModernWindow inherits Window {
             }
         }
 
-        if root.page == 1: HorizontalLayout {
+        if root.page == 1: FlexboxLayout {
             spacing: 12px;
+            spacing-vertical: 6px;
+            alignment: stretch;
             Pick {
-                width: 488px;
+                width: min(488px, root.page-width - 28px);
+                height: self.width < self.fitted-width ? 40px : 30px;
                 label: @tr("Settings");
                 model: [@tr("Automation and keys"), @tr("Light and Windows"), @tr("Overlay")];
                 index: root.sheet;
@@ -1508,10 +1601,11 @@ export component ModernWindow inherits Window {
                 give := Act { width: 100%; height: 100%; icon: @image-url("icons/heart.png"); text: App.status.donate-thanks ? @tr("Thank You") : @tr("Donate"); clicked => { App.open-link("donate"); } }
             }
         }
-        if root.page == 1 && root.sheet == 0: HorizontalLayout {
+        if root.page == 1 && root.sheet == 0: FlexboxLayout {
             vertical-stretch: 1;
             spacing: 10px;
             Sheet {
+                width: root.sheet-width;
                 title: @tr("Automatic");
                 Switch {
                     text: @tr("Run on Startup");
@@ -1547,9 +1641,9 @@ export component ModernWindow inherits Window {
                     enabled: App.status.admin;
                     toggled(v) => { App.act("nvidia-services", v ? 1 : 0, 0); }
                 }
-                HorizontalLayout {
+                FlexboxLayout {
                     alignment: start;
-                    spacing: 8px;
+                    spacing: 5px;
                     Act { text: @tr("Open log"); clicked => { App.act("open-log", 0, 0); } }
                     Act { text: @tr("Classic view"); clicked => { App.open-window("classic"); } }
                     Act { text: @tr("Scan device IDs"); clicked => { App.act("scan", 0, 0); } }
@@ -1575,13 +1669,18 @@ export component ModernWindow inherits Window {
                 }
             }
             Sheet {
+                width: root.sheet-width;
                 title: @tr("Keys");
-                for key[i] in App.bindings: HorizontalLayout {
-                    height: 30px;
+                for key[i] in App.bindings: FlexboxLayout {
+                    alignment: stretch;
+                    cross-axis-alignment: center;
+                    min-height: 32px;
                     spacing: 8px;
-                    T { width: 62px; text: key.label; font-size: 12.5px; color: Tone.quiet; }
+                    T { width: 52px; text: key.label; font-size: 12.5px; color: Tone.quiet; wrap: word-wrap; }
                     ComboBox {
-                        width: key.action == 18 ? 104px : 226px;
+                        horizontal-stretch: 1;
+                        min-width: 0;
+                        preferred-width: key.action == 18 ? max(104px, custom-text.preferred-width + 44px) : 236px;
                         accessible-label: key.label + " Action";
                         model: Words.key-actions(App.status.key-kind);
                         // 用户选过以后绑定就断了，所以另外跟随 key.action（例如“恢复默认”）。
@@ -1591,7 +1690,9 @@ export component ModernWindow inherits Window {
                         selected => { App.act("bind", key.slot, self.current-index); }
                     }
                     if key.action == 18: LineEdit {
-                        width: 114px;
+                        min-width: 0;
+                        preferred-width: 114px;
+                        horizontal-stretch: 1;
                         accessible-label: key.label + " " + @tr("Program or link to open");
                         placeholder-text: @tr("Program or link to open");
                         text <=> key.custom;
@@ -1605,10 +1706,11 @@ export component ModernWindow inherits Window {
             }
         }
 
-        if root.page == 1 && root.sheet == 1: HorizontalLayout {
+        if root.page == 1 && root.sheet == 1: FlexboxLayout {
             vertical-stretch: 1;
             spacing: 10px;
             Sheet {
+                width: root.sheet-width;
                 title: @tr("Keyboard light");
                 // 这一层没有间距：没有的灯区不留空白。键盘一定有。
                 if App.status.key-zones != 0: VerticalLayout {
@@ -1687,6 +1789,7 @@ export component ModernWindow inherits Window {
                 }
             }
             Sheet {
+                width: root.sheet-width;
                 title: @tr("Windows and firmware");
                 if App.status.boot-sound >= 0: Switch {
                     text: @tr("Boot Sound");
@@ -1736,10 +1839,11 @@ export component ModernWindow inherits Window {
                 }
                 if App.e-cores.length > 0: Group {
                     title: @tr("CPU Cores Configuration");
-                    HorizontalLayout {
+                    FlexboxLayout {
+                        alignment: stretch;
                         spacing: 6px;
-                        p-cores := ModeBox { horizontal-stretch: 1; accessible-label: "Pcores"; enabled: root.on; model: App.p-cores; property <int> picked: App.status.p-core; actual: self.picked; chosen(i) => { self.picked = i; } }
-                        e-cores := ModeBox { horizontal-stretch: 1; accessible-label: "Ecores"; enabled: root.on; model: App.e-cores; property <int> picked: App.status.e-core; actual: self.picked; chosen(i) => { self.picked = i; } }
+                        p-cores := ModeBox { horizontal-stretch: 1; preferred-width: 106px; accessible-label: "Pcores"; enabled: root.on; model: App.p-cores; property <int> picked: App.status.p-core; actual: self.picked; chosen(i) => { self.picked = i; } }
+                        e-cores := ModeBox { horizontal-stretch: 1; preferred-width: 106px; accessible-label: "Ecores"; enabled: root.on; model: App.e-cores; property <int> picked: App.status.e-core; actual: self.picked; chosen(i) => { self.picked = i; } }
                         Act { text: @tr("Apply"); enabled: root.on && App.busy == Busy.none; clicked => { App.act("cores", e-cores.picked, p-cores.picked); } }
                     }
                 }
@@ -1775,10 +1879,11 @@ export component ModernWindow inherits Window {
             }
         }
 
-        if root.page == 1 && root.sheet == 2: HorizontalLayout {
+        if root.page == 1 && root.sheet == 2: FlexboxLayout {
             vertical-stretch: 1;
             spacing: 10px;
             Sheet {
+                width: root.sheet-width;
                 title: @tr("Readings over your game");
                 Switch { text: @tr("Overlay"); note: "Ctrl + Shift + Alt + O"; checked: App.status.overlay; toggled(v) => { App.act("overlay", v ? 1 : 0, 0); } }
                 Switch { text: @tr("Overlay only in games"); checked: App.status.overlay-games; toggled(v) => { App.act("overlay-games", v ? 1 : 0, 0); } }
@@ -1786,6 +1891,7 @@ export component ModernWindow inherits Window {
                     title: @tr("Preset");
                     Pick {
                         label: @tr("Preset");
+                        height: self.fitted-width > root.sheet-width - 28px ? 40px : 30px;
                         model: [@tr("Overlay" => "Light"), @tr("Default"), @tr("Overlay" => "Full"), @tr("Overlay" => "Complete")];
                         index: App.status.overlay-mode == 1 ? 0 : App.status.overlay-mode == 0 ? 1 : App.status.overlay-mode;
                         selected(i) => { App.act("overlay-mode", i == 0 ? 1 : i == 1 ? 0 : i, 0); }
@@ -1801,8 +1907,10 @@ export component ModernWindow inherits Window {
                     value: opacity-range.value + "%";
                     opacity-range := Range { label: @tr("Transparency"); minimum: 0; maximum: 100; step: 5; actual: App.status.overlay-opacity; committed(v) => { App.act("overlay-opacity", v, 0); } }
                 }
-                HorizontalLayout {
-                    height: 30px;
+                FlexboxLayout {
+                    alignment: stretch;
+                    cross-axis-alignment: center;
+                    min-height: 30px;
                     spacing: 8px;
                     Swatch { width: 32px; slot: 10; label: "CPU " + @tr("Color"); line: Tone.quiet; clicked => { root.picking = 10; } }
                     T { text: "CPU " + @tr("Color"); }
@@ -1814,6 +1922,7 @@ export component ModernWindow inherits Window {
                 T { text: @tr("Hold Ctrl + Shift + Alt over it: drag to move, click to switch preset, scroll to resize."); wrap: word-wrap; font-size: 12px; color: Tone.quiet; }
             }
             Sheet {
+                width: root.sheet-width;
                 title: @tr("Shown in this preset");
                 for block[i] in [
                     "FPS", @tr("Temperatures"), @tr("Fan"), @tr("Chart"), @tr("Power"), @tr("Load"),
@@ -1837,14 +1946,24 @@ export component ModernWindow inherits Window {
             vertical-stretch: 1;
             background: Tone.panel;
             border-radius: 9px;
-            for reading[i] in App.readings: HorizontalLayout {
-                x: 18px + (i >= 14 ? parent.width / 2 : 0px);
-                y: 14px + (i >= 14 ? i - 14 : i) * 26px;
-                width: parent.width / 2 - 36px;
-                height: 26px;
-                spacing: 12px;
-                T { width: 114px; text: reading.name; color: Tone.quiet; font-size: 12.5px; }
-                T { text: reading.value; font-size: 12.5px; horizontal-stretch: 1; overflow: elide; accessible-role: AccessibleRole.text; }
+            // 左右两栏共用行高，长机型名称换行后，下一行仍对齐。
+            table := VerticalLayout {
+                property <bool> paired: !root.compact && App.readings.length > 14;
+                property <int> rows: self.paired ? max(14, ceil(App.readings.length / 2)) : App.readings.length;
+                property <length> column: self.paired ? (root.page-width - 100px) / 2 : root.page-width - 64px;
+                padding: 18px;
+                padding-top: 14px;
+                padding-bottom: 14px;
+                alignment: start;
+                for i in table.rows: HorizontalLayout {
+                    alignment: start;
+                    spacing: 36px;
+                    ReadingCell { width: table.column; item: App.readings[i]; }
+                    if i + table.rows < App.readings.length: ReadingCell {
+                        width: table.column;
+                        item: App.readings[i + table.rows];
+                    }
+                }
             }
         }
 
@@ -1870,15 +1989,13 @@ export component ModernWindow inherits Window {
             if App.changes.length > 0: ScrollView {
                 x: 14px; y: 10px; width: parent.width - 18px; height: parent.height - 18px;
                 content-width: self.width - 12px;
-                content-height: App.changes.length * 28px;
-                VerticalLayout {
+                content-height: history.preferred-height;
+                history := VerticalLayout {
                     alignment: start;
-                    spacing: 3px;
-                    for change[i] in App.changes: Entry { change: change; index: i; }
+                    spacing: 5px;
+                    for change[i] in App.changes: Entry { change: change; index: i; line-width: root.page-width - 58px; }
                 }
             }
         }
     }
-    colors := ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Tone.raised; fore: Tone.ink; line: Tone.line; }
-    AskSheet { }
 }

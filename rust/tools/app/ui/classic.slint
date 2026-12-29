@@ -6,10 +6,35 @@ import { Plot } from "chart.slint";
 import { GadgetButton } from "gadget.slint";
 import { DonateButton } from "donate.slint";
 import { Clocks, Count, FocusHome, Hit, Power } from "input.slint";
+import { PageViewport } from "viewport.slint";
 
 component Reading inherits Label {
     horizontal-alignment: right;
     height: 20px;
+}
+
+// 名称和读数各占实际所需的宽度；一行放不下时把读数移到下一行。
+component Heading inherits FlexboxLayout {
+    in property <image> icon;
+    in property <string> text;
+    x: 20.5px;
+    width: 358.5px;
+    height: self.preferred-height;
+    // 温度数字变化时，只有实际换行才需要移动后面的控件。
+    property <length> measured: root.visible ? max(0px, self.height - 20px) : 0px;
+    out property <length> extra;
+    init => { root.extra = root.measured; }
+    changed measured => { root.extra = root.measured; }
+    alignment: stretch;
+    spacing-horizontal: 5px;
+    if root.text != "": HorizontalLayout {
+        horizontal-stretch: 0;
+        height: max(20px, caption.preferred-height);
+        spacing: 2.5px;
+        Image { width: 16px; height: 16px; source: root.icon; colorize: Classic.fore; }
+        caption := Label { width: min(root.width - 18.5px, self.preferred-width); text: root.text; font-weight: 700; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+    }
+    @children
 }
 
 // `labelCPUFan`、`labelGPUFan`：点一下在转速和百分比之间切换。
@@ -20,8 +45,23 @@ component FanReading inherits Reading {
     Hit { clicked => { App.act("fan-rpm", 0, 0); } }
 }
 
+component ClassicFrame inherits Window {
+    in property <length> page-width;
+    in property <length> page-height;
+    in-out property <int> picking: -1;
+    width: min(root.page-width, App.work-width);
+    height: min(root.page-height, App.work-height);
+    PageViewport {
+        page-width: root.page-width;
+        page-height: root.page-height;
+        @children
+    }
+    ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Classic.back; fore: Classic.fore; line: Classic.gray; }
+    DialogLayer { x: 0; y: 0; width: 100%; height: 100%; }
+}
+
 // 坐标来自 GA401 上 G-Helper 的实机截图（192 DPI，除以 2）。
-export component ClassicWindow inherits Window {
+export component ClassicWindow inherits ClassicFrame {
     title: Words.window-title(App.status);
     icon: @image-url("icons/tray-standard.png");
     background: Classic.back;
@@ -34,13 +74,17 @@ export component ClassicWindow inherits Window {
     }
     // `tableGPU` 装不下 XG Mobile 时多一行；ROG Ally 换成矮一些的一行。
     property <bool> dock: App.status.xgm >= 0 && !App.status.ally && !App.status.no-gpu;
-    property <length> g: App.status.ally ? -21.5px : App.status.no-gpu ? -107.5px : root.dock ? 64px : 0px;
+    property <length> fan-shift: cpu-line.extra + gpu-line.extra;
+    property <length> gpu-end: root.fan-shift + (App.status.ally ? -21.5px : App.status.no-gpu ? -107.5px : root.dock ? 64px : 0px);
+    property <length> g: root.gpu-end + screen-line.extra;
     // `panelScreen`：最高刷新率不高于最低的机型没有刷新率按钮。
     property <bool> rates: App.status.max-hz > App.status.min-hz || App.status.max-hz <= 0;
     property <bool> dims: App.status.dimming >= 0;
     property <bool> modes: App.status.visual-supported || App.status.color-profiles;
     property <length> dim: root.dims ? 20px : 0px;
     property <string> blocked: Words.visual-blocked(App.status);
+    default-mode := Label { x: 0; visible: false; text: @tr("Default"); accessible-role: none; }
+    property <length> visual-extra: clamp(default-mode.preferred-width + 23px - 114px, 0px, 24px);
     // 没有刷新率按钮时整栏不显示，没有独显的机型留下标题。
     property <bool> screen: root.rates || App.status.no-gpu-model;
     property <length> p: root.g - (root.rates ? 0px : root.screen ? 40px : 83.5px);
@@ -50,14 +94,14 @@ export component ClassicWindow inherits Window {
     // `panelAlly` 有 70px 高；`panelKeyboardTitle` 随之隐藏。
     property <length> k0: root.visual + root.matrix - 61.5px;
     property <length> k: root.k0 + (App.status.ally ? 40px : 0px);
-    width: 398px;
+    page-width: 398px;
     // Z13 多一行背面的灯。
     property <length> k2: root.k + (App.status.rear ? 30px : 0px);
     // `panelPeripherals`：接上外设才有。
-    property <length> k3: root.k2 + (App.gadgets.length > 0 ? 71.5px : 0px);
-    in-out property <int> picking: -1;
-    height: 588.5px + root.k3;
-    changed height => { App.resized(); }
+    property <length> devices-y: root.k2 + (lighting-hint.visible ? 424px + lighting-hint.height : 430px);
+    property <length> battery-shift: root.devices-y - 430px + (App.gadgets.length > 0 ? 71.5px : 0px);
+    property <length> k3: root.battery-shift + battery-line.extra;
+    page-height: 588.5px + root.k3;
     property <bool> on: App.status.writable;
 
     function temp(value: int) -> string { value < 0 ? "" : Words.temp(value) }
@@ -66,22 +110,21 @@ export component ClassicWindow inherits Window {
     }
 
     // 性能模式
-    Title {
-        x: 20.5px; y: 14.5px;
-        cover: Classic.back;
+    cpu-line := Heading {
+        y: 14.5px;
         icon: @image-url("icons/gauge.png");
         text: @tr("Mode") + ": " + Words.mode(App.status.mode, App.status.mode-name) + (App.status.curves-used ? "+" : "") + (App.status.power-watts > 0 ? " " + App.status.power-watts + "W" : "");
-    }
-    FanReading {
-        x: 200px; y: 14.5px; width: 179px; z: -1;
-        text: @tr("CPU: {0}  Fan: {1}", root.temp(App.gauges.cpu-temp), App.gauges.cpu-fan);
+        FanReading {
+            horizontal-stretch: 1;
+            text: @tr("CPU: {0}  Fan: {1}", root.temp(App.gauges.cpu-temp), App.gauges.cpu-fan);
+        }
     }
     for item in [
         { x: 0, mode: 2, text: @tr("Silent"), icon: @image-url("icons/silent.png"), accent: Classic.eco },
         { x: 1, mode: 0, text: @tr("Balanced"), icon: @image-url("icons/balanced.png"), accent: Classic.standard },
         { x: 2, mode: 1, text: @tr("Turbo"), icon: @image-url("icons/turbo.png"), accent: Classic.turbo },
     ]: RButton {
-        x: 19px + item.x * 91.5px; y: 39px; width: 85px; height: 57.5px;
+        x: 19px + item.x * 91.5px; y: 39px + cpu-line.extra; width: 85px; height: 57.5px;
         text: item.text;
         icon: item.icon;
         has-icon: true;
@@ -91,7 +134,7 @@ export component ClassicWindow inherits Window {
         clicked => { App.act("mode", item.mode, 0); }
     }
     RButton {
-        x: 293.5px; y: 39px; width: 85px; height: 57.5px;
+        x: 293.5px; y: 39px + cpu-line.extra; width: 85px; height: 57.5px;
         text: @tr("Fans + Power");
         icon: @image-url("icons/fan48.png");
         has-icon: true;
@@ -103,15 +146,19 @@ export component ClassicWindow inherits Window {
     }
 
     // 显卡模式；`HideGPUModes`、`no_gpu` 时整组不显示。
-    if !App.status.no-gpu: Title {
-        x: 20.5px; y: 118.5px;
-        cover: Classic.back;
+    gpu-line := Heading {
+        visible: !App.status.no-gpu;
+        y: 118.5px + cpu-line.extra;
         icon: @image-url("icons/gpu.png");
         text: App.busy == Busy.gpu ? App.busy-text : App.status.ally ? "GPU" : @tr("GPU Mode") + ": " + (App.status.gpu == 1 ? @tr("iGPU only") : App.status.gpu == 2 || App.status.gpu-direct ? @tr("dGPU exclusive") : @tr("iGPU + dGPU"));
+        FanReading {
+            horizontal-stretch: 1;
+            text: @tr("GPU: {0}  Fan: {1}", root.temp(App.gauges.gpu-temp), App.gauges.gpu-fan);
+        }
     }
     // 驱动有问题时图标变成警告，点一下打开设备管理器。
     if App.status.gpu-error != "" && !App.status.no-gpu: Rectangle {
-        x: 20.5px; y: 118.5px; width: 16px; height: 18px;
+        x: gpu-line.x; y: gpu-line.y; width: 16px; height: 18px;
         accessible-role: button;
         accessible-label: App.status.gpu-error;
         accessible-action-default => { App.act("gpu-error", 0, 0); }
@@ -126,10 +173,6 @@ export component ClassicWindow inherits Window {
             warning := Text { text: App.status.gpu-error; color: Classic.fore; font-size: 12px; }
         }
     }
-    if !App.status.no-gpu: FanReading {
-        x: 200px; y: 118.5px; width: 179px; z: -1;
-        text: @tr("GPU: {0}  Fan: {1}", root.temp(App.gauges.gpu-temp), App.gauges.gpu-fan);
-    }
     // `VisualiseGPUButtons`：Eco 和 MUX 都有时排四列，屏幕一行同样排四列。
     property <bool> four: App.status.gpu-supported && App.status.mux-supported && !App.status.ally;
     property <length> column: root.four ? 91.5px : 122px;
@@ -142,7 +185,7 @@ export component ClassicWindow inherits Window {
         { id: 2, text: @tr("Ultimate"), icon: @image-url("icons/ultimate.png") },
         { id: 3, text: @tr("Optimized"), icon: @image-url("icons/optimized.png") },
     ]: Rectangle {
-        x: 19px + (item.id == 3 && !root.four ? 2 : i) * root.column; y: 143px; width: root.cell; height: 57.5px;
+        x: 19px + (item.id == 3 && !root.four ? 2 : i) * root.column; y: 143px + root.fan-shift; width: root.cell; height: 57.5px;
         if item.id == 2 ? App.status.mux-supported : root.four || (App.status.mux-supported ? item.id == 0 : !App.status.stop-gpu): RButton {
             width: 100%;
             height: 100%;
@@ -161,7 +204,7 @@ export component ClassicWindow inherits Window {
     }
     // `buttonStopGPU`：固件没有 Eco 时在第一格；只有它时占满一行。
     if App.status.stop-gpu && !App.status.no-gpu: RButton {
-        x: 19px; y: 143px; width: App.status.mux-supported ? root.cell : 359.5px; height: 57.5px;
+        x: 19px; y: 143px + root.fan-shift; width: App.status.mux-supported ? root.cell : 359.5px; height: 57.5px;
         text: @tr("Stop GPU Applications");
         icon: @image-url("icons/eco.png");
         has-icon: true;
@@ -170,12 +213,12 @@ export component ClassicWindow inherits Window {
     // `labelTipGPU`
     property <int> gpu-over: -1;
     if root.gpu-over >= 0: Label {
-        x: 21px; y: root.g + 203px; width: 360px; height: 18px;
+        x: 21px; y: root.gpu-end + 203px; width: 360px; height: 18px;
         overflow: elide; color: Classic.muted;
         text: Words.gpu-tip(root.gpu-over);
     }
     if root.dock: RButton {
-        x: 19px; y: 207px; width: root.cell; height: 57.5px;
+        x: 19px; y: 207px + root.fan-shift; width: root.cell; height: 57.5px;
         text: "XG Mobile";
         icon: @image-url("icons/xgm.png");
         has-icon: true;
@@ -190,7 +233,7 @@ export component ClassicWindow inherits Window {
     }
     // `tableAMD`
     if App.status.ally: HorizontalLayout {
-        x: 19px; y: 143px; width: 359.5px; height: 36px;
+        x: 19px; y: 143px + root.fan-shift; width: 359.5px; height: 36px;
         spacing: 6.5px;
         RButton {
             horizontal-stretch: 1; preferred-width: 0px;
@@ -221,19 +264,18 @@ export component ClassicWindow inherits Window {
     }
 
     // 屏幕
-    if root.screen: Title {
-        x: 20.5px; y: root.g + 226px;
+    screen-line := Heading {
+        y: root.gpu-end + 226px;
         icon: @image-url("icons/laptop.png");
-        text: @tr("Screen") + (!App.status.screen-on ? ": " + @tr("Turned off") : App.status.hz > 0 ? ": " + App.status.hz + "Hz" + (App.status.overdrive ? " + " + @tr("Overdrive") : "") : "");
-    }
-    // 没有独显时显卡读数借用 `labelMidFan`；有中间风扇时让给它。
-    if App.status.no-gpu && App.gauges.mid-fan == "" && App.gauges.gpu-fan != "": Reading {
-        x: 200px; y: root.g + 226px; width: 179px;
-        text: @tr("GPU: {0}  Fan: {1}", root.temp(App.gauges.gpu-temp), App.gauges.gpu-fan);
-    }
-    if root.screen && App.gauges.mid-fan != "": Reading {
-        x: 200px; y: root.g + 226px; width: 179px;
-        text: @tr("Mid Fan: {0}", App.gauges.mid-fan);
+        text: !root.screen ? "" : @tr("Screen") + (!App.status.screen-on ? ": " + @tr("Turned off") : App.status.hz > 0 ? ": " + App.status.hz + "Hz" + (App.status.overdrive ? " + " + @tr("Overdrive") : "") : "");
+        if App.status.no-gpu && App.gauges.mid-fan == "" && App.gauges.gpu-fan != "": Reading {
+            horizontal-stretch: 1;
+            text: @tr("GPU: {0}  Fan: {1}", root.temp(App.gauges.gpu-temp), App.gauges.gpu-fan);
+        }
+        if root.screen && App.gauges.mid-fan != "": Reading {
+            horizontal-stretch: 1;
+            text: @tr("Mid Fan: {0}", App.gauges.mid-fan);
+        }
     }
     if root.rates: RButton {
         x: 19px; y: root.g + 250.5px; width: root.cell; height: 33.5px;
@@ -330,7 +372,7 @@ export component ClassicWindow inherits Window {
         clicked => { App.act("color-profiles", 0, 0); }
     }
     if App.status.visual-supported && root.blocked != "": Rectangle {
-        x: 20.5px; y: root.p + root.dim + 332px; width: 358.5px; height: 28px;
+        x: 20.5px; y: root.p + root.dim + 332px; width: 358.5px; height: 34px;
         Label { width: 100%; height: 100%; wrap: word-wrap; color: Classic.muted; text: root.blocked; }
         Hit {
             enabled: App.status.screen-on;
@@ -338,7 +380,7 @@ export component ClassicWindow inherits Window {
         }
     }
     if App.status.visual-supported && root.blocked == "": Combo {
-        x: 20.5px; y: root.p + root.dim + 334.5px; width: 114px;
+        x: 20.5px; y: root.p + root.dim + 334.5px; width: 114px + root.visual-extra;
         label: @tr("Visual Mode");
         model: Words.visual-modes(App.status.vivo);
         index: App.status.visual;
@@ -346,7 +388,7 @@ export component ClassicWindow inherits Window {
         selected(i) => { App.act("visual", i, App.status.visual-temp); }
     }
     if App.status.visual-supported && root.blocked == "": Combo {
-        x: 141.5px; y: root.p + root.dim + 334.5px; width: 114px;
+        x: 141.5px + root.visual-extra; y: root.p + root.dim + 334.5px; width: 114px - root.visual-extra;
         label: @tr("Color Temperature");
         model: [@tr("Warmest"), @tr("Warmer"), @tr("Warm"), @tr("Neutral"), @tr("Cold"), @tr("Colder"), @tr("Coldest")];
         index: App.status.visual-temp;
@@ -431,7 +473,7 @@ export component ClassicWindow inherits Window {
         text: @tr("Laptop Keyboard") + (App.status.synced ? " +" : "");
     }
     if !App.status.ally: RButton {
-        x: 263.5px; y: root.k + 373.5px; width: 54.5px; height: 17.5px;
+        x: 318px - self.width; y: root.k + 373.5px; width: max(54.5px, self.preferred-width + 6px); height: 17.5px;
         text: @tr("Overlay");
         small: true;
         secondary: true;
@@ -475,23 +517,20 @@ export component ClassicWindow inherits Window {
         }
     }
     // `labelBacklight`
-    if App.status.dynamic-lighting: Label {
-        x: 19px; y: root.k2 + 416.5px; width: 359.5px; height: 13.5px;
-        text: @tr("Please disable Windows > Dynamic Lighting");
+    lighting-hint := Label {
+        visible: App.status.dynamic-lighting || App.status.ambient-light;
+        x: 19px; y: root.k2 + 420px; width: 359.5px; height: self.preferred-height;
+        text: App.status.dynamic-lighting ? @tr("Please disable Windows > Dynamic Lighting") : @tr("Ambient mode may increase resource usage");
         font-size: 11px;
         color: Classic.muted;
-        overflow: elide;
-        accessible-role: button;
-        accessible-label: self.text;
-        accessible-action-default => { App.act("dynamic-lighting", 0, 0); }
-        Hit { mouse-cursor: pointer; clicked => { App.act("dynamic-lighting", 0, 0); } }
-    }
-    if App.status.ambient-light && !App.status.dynamic-lighting: Label {
-        x: 19px; y: root.k2 + 416.5px; width: 359.5px; height: 13.5px;
-        text: @tr("Ambient mode may increase resource usage");
-        font-size: 11px;
-        color: Classic.muted;
-        overflow: elide;
+        wrap: word-wrap;
+        if App.status.dynamic-lighting: Hit {
+            accessible-role: button;
+            accessible-label: lighting-hint.text;
+            accessible-action-default => { App.act("dynamic-lighting", 0, 0); }
+            mouse-cursor: pointer;
+            clicked => { App.act("dynamic-lighting", 0, 0); }
+        }
     }
     if App.status.rear: Label { x: 19px; y: root.k + 425.5px; width: 115px; height: 21.5px; overflow: elide; text: @tr("Rear Light"); }
     if App.status.rear: Combo {
@@ -518,7 +557,7 @@ export component ClassicWindow inherits Window {
 
     // 外设
     for item[i] in App.gadgets: GadgetButton {
-        x: 19px + i * 122px; y: root.k2 + 430px; width: 115.5px; height: 60px;
+        x: 19px + i * 122px; y: root.devices-y; width: 115.5px; height: 60px;
         border-radius: 2.5px;
         item: item;
         back: Classic.second; over: Classic.dark ? Classic.second.brighter(12%) : Classic.second.darker(3%);
@@ -527,14 +566,15 @@ export component ClassicWindow inherits Window {
     }
 
     // 电池
-    Title {
-        x: 19px; y: root.k3 + 443.5px;
+    battery-line := Heading {
+        x: 19px; y: root.battery-shift + 443.5px; width: 360px;
         icon: @image-url("icons/battery.png");
         text: @tr("Battery Charge Limit") + ": " + (App.status.charge-full ? 100 : limit.value) + "%";
-    }
-    Reading {
-        x: 200px; y: root.k3 + 443.5px; width: 179px;
-        text: App.gauges.power-flow;
+        Reading {
+            horizontal-stretch: 1;
+            text: App.gauges.power-flow;
+            Hit { mouse-cursor: pointer; clicked => { App.act("charge-watt", 0, 0); } }
+        }
     }
     limit := Slider {
         x: 16.5px; y: root.k3 + 468.5px; width: 325px; inset: 7px;
@@ -576,11 +616,6 @@ export component ClassicWindow inherits Window {
         accessible-label: self.text;
         accessible-action-default => { App.act("battery-report", 0, 0); }
         battery := Hit { mouse-cursor: pointer; clicked => { App.act("battery-report", 0, 0); } }
-    }
-    Hit {
-        x: 200px; y: root.k3 + 443.5px; width: 179px; height: 20px;
-        mouse-cursor: pointer;
-        clicked => { App.act("charge-watt", 0, 0); }
     }
     if App.status.energy-saver: RButton {
         x: 211px; y: root.k3 + 518px; width: 92px; height: 17.5px;
@@ -633,8 +668,6 @@ export component ClassicWindow inherits Window {
             if (item.id == "quit") { App.quit(); } else if (item.id == "updates") { App.open-window("updates"); }
         }
     }
-    ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Classic.back; fore: Classic.fore; line: Classic.gray; }
-    DialogLayer { x: 0; y: 0; width: 100%; height: 100%; }
 }
 
 // 原版每一项数值的排法：名称、数字和滑杆。
@@ -653,8 +686,12 @@ component Dial inherits Rectangle {
     x: 0;
     width: 271px;
     height: 59px;
-    Label { x: 12px; y: 0; height: 20px; text: root.name; }
-    Label { x: 150px; y: 0; width: 109px; height: 20px; horizontal-alignment: right; font-weight: 700; text: root.shown; }
+    HorizontalLayout {
+        x: 12px; y: 0; width: 247px; height: 20px;
+        spacing: 5px;
+        Label { text: root.name; }
+        Label { horizontal-alignment: right; font-weight: 700; text: root.shown; }
+    }
     slider := Slider {
         x: 14.5px; y: 25px; width: 240px;
         label: root.name;
@@ -683,14 +720,15 @@ component ExtraDial inherits Dial {
 component FanPanel inherits Rectangle {
     in property <int> fan;
     in property <string> title;
+    in property <length> title-start;
     background: Classic.chart;
     width: 393px;
     height: 237.5px;
     property <[string]> rpm: root.fan == 0 ? App.cpu-rpm : root.fan == 1 ? App.gpu-rpm : root.fan == 2 ? App.mid-rpm : App.xgm-rpm;
     Text {
         y: 6px;
-        x: 26px;
-        width: 367px;
+        x: max(root.title-start, (root.width + 26px - self.preferred-width) / 2);
+        width: self.preferred-width;
         horizontal-alignment: center;
         text: root.title;
         color: Classic.fore;
@@ -755,27 +793,37 @@ component FanPanel inherits Rectangle {
 // `buttonCPU`、`buttonGPU`、`buttonAdvanced`：没有的那一页不留空位。
 component PageButton inherits RButton {
     in property <int> place;
-    x: 8.5px + self.place * 86.5px; y: 4px; width: 80.5px; height: 26.5px;
+    in property <length> offset;
+    x: self.offset + 8.5px + self.place * 86.5px; y: 4px; width: 80.5px; height: 26.5px;
     secondary: true;
 }
 
-export component ClassicFans inherits Window {
+export component ClassicFans inherits ClassicFrame {
     title: @tr("Fans and Power") + (App.status.cpu-name == "" ? "" : " - " + App.status.cpu-name);
     icon: @image-url("icons/tray-standard.png");
     background: Classic.back;
     default-font-family: App.status.font != "" ? App.status.font : "Segoe UI";
     default-font-size: 12px;
     always-on-top: App.status.topmost;
-    width: 675px;
+    // 窄屏上将曲线放到当前设置页下方，保留原来的坐标比例。
+    property <bool> stacked: App.work-width < 675px;
+    page-width: root.stacked ? 415px : 675px;
+    property <length> controls-left: root.stacked ? (root.page-width - 271px) / 2 : 0px;
+    property <length> plots-left: root.stacked ? 11px : 271px;
     // 左栏的滑杆和右栏的图各要多高。
     property <length> sliders: App.status.power-known ? 281px + (App.fast-power.length + App.cpu-extras.length) * 59px : 134px;
     property <length> tuning: App.fan-extras.length * 26px;
     property <int> count: 2 + (App.status.has-mid ? 1 : 0) + (App.status.has-xgm-fan ? 1 : 0);
     property <length> chart: root.count > 3 ? 160px : root.count > 2 ? 205px : 237.5px;
     property <length> charts: root.count * (root.chart + 10px);
-    property <length> below: 38.5px + root.charts + root.tuning + 16.5px;
-    height: max(588px, max(root.below + 38px, root.sliders + 70px));
-    property <length> foot: root.height - 38px;
+    property <length> gpu-start: App.status.no-offsets ? 100px : 224px;
+    property <length> controls-height: root.page == 0 ? root.sliders + 70px
+        : root.page == 1 ? root.gpu-start + App.gpu-extras.length * 62px + 90px
+        : App.status.pawn ? 588px : 90px;
+    property <length> plots-top: root.stacked ? root.controls-height : 0px;
+    property <length> mode-top: root.plots-top + (fan-title.x + fan-title.fitted-width + 8px > profile.x - (root.custom ? 56px : 0px) ? 26px : 0px);
+    page-height: max(root.controls-height, root.mode-top + root.charts + root.tuning + 93px);
+    property <length> foot: root.page-height - 38px;
     property <bool> dark: Classic.dark;
     changed dark => {
         App.themed(self.dark);
@@ -791,17 +839,20 @@ export component ClassicFans inherits Window {
     FocusHome { }
 
     PageButton {
+        offset: root.controls-left;
         text: @tr("CPU");
         active: root.page == 0;
         clicked => { root.tab = 0; }
     }
     if App.status.clocks-known: PageButton {
+        offset: root.controls-left;
         place: 1;
         text: @tr("GPU");
         active: root.page == 1;
         clicked => { root.tab = 1; }
     }
     if App.status.amd: PageButton {
+        offset: root.controls-left;
         place: App.status.clocks-known ? 2 : 1;
         text: @tr("Advanced");
         active: root.page == 2;
@@ -809,7 +860,7 @@ export component ClassicFans inherits Window {
     }
 
     if root.page == 0: Rectangle {
-        x: 0; y: 30px; width: 271px; height: root.height - 30px;
+        x: root.controls-left; y: 30px; width: 271px; height: root.controls-height - 30px;
         Title { x: 10px; y: 11px; icon: @image-url("icons/gauge.png"); text: @tr("Windows Power Mode"); }
         Combo {
             x: 11.5px; y: 39px; width: 164px;
@@ -891,9 +942,9 @@ export component ClassicFans inherits Window {
         }
     }
     if root.page == 1: gpu-page := Rectangle {
-        x: 0; y: 30px; width: 271px; height: root.height - 30px;
+        x: root.controls-left; y: 30px; width: 271px; height: root.controls-height - 30px;
         // `IsClockOffsetSupported` 为假时没有两个偏移。
-        property <length> extras: App.status.no-offsets ? 100px : 224px;
+        property <length> extras: root.gpu-start;
         Title { x: 10px; y: 11px; icon: @image-url("icons/gpu.png"); text: App.status.gpu-name != "" ? App.status.gpu-name : @tr("GPU Settings"); }
         Dial {
             y: 38px;
@@ -948,7 +999,7 @@ export component ClassicFans inherits Window {
         }
     }
     if root.page == 2: Rectangle {
-        x: 0; y: 30px; width: 271px; height: root.height - 30px;
+        x: root.controls-left; y: 30px; width: 271px; height: root.controls-height - 30px;
         // `panelDownload`
         if !App.status.pawn: RButton {
             x: 15px; y: 13px; width: 240px; height: 32px;
@@ -1037,9 +1088,10 @@ export component ClassicFans inherits Window {
         }
     }
 
-    Title { x: 275px; y: 7px; icon: @image-url("icons/fan.png"); text: "BIOS " + @tr("Fan Curves"); }
-    Combo {
-        x: 490px; y: 6px; width: 144px;
+    fan-title := Title { x: root.plots-left + 4px; y: root.plots-top + 7px; icon: @image-url("icons/fan.png"); text: "BIOS " + @tr("Fan Curves"); }
+    profile := Combo {
+        x: root.plots-left + 363px - self.width; y: root.mode-top + 6px;
+        width: clamp(self.fitted-width, 144px, root.custom ? 305px : 361px);
         label: @tr("Mode");
         model: App.modes;
         index: App.status.mode-index;
@@ -1047,7 +1099,7 @@ export component ClassicFans inherits Window {
         selected(i) => { App.act("mode-pick", i, 0); }
     }
     if root.renaming: Rectangle {
-        x: 490px; y: 6px; width: 144px; height: 22px;
+        x: profile.x; y: profile.y; width: profile.width; height: 22px;
         background: Classic.button;
         border-width: 1px;
         border-color: Classic.custom;
@@ -1063,7 +1115,7 @@ export component ClassicFans inherits Window {
         }
     }
     if root.custom: RButton {
-        x: 434px; y: 5px; width: 25px; height: 24px;
+        x: profile.x - 56px; y: root.mode-top + 5px; width: 25px; height: 24px;
         icon-only: true;
         icon: @image-url("icons/remove.png");
         text: @tr("Remove");
@@ -1072,7 +1124,7 @@ export component ClassicFans inherits Window {
         clicked => { App.act("mode-remove", 0, 0); }
     }
     if root.custom: RButton {
-        x: 462px; y: 5px; width: 25px; height: 24px;
+        x: profile.x - 28px; y: root.mode-top + 5px; width: 25px; height: 24px;
         icon-only: true;
         icon: @image-url("icons/edit.png");
         text: @tr("Rename");
@@ -1080,7 +1132,7 @@ export component ClassicFans inherits Window {
         clicked => { root.renaming = !root.renaming; }
     }
     RButton {
-        x: 637px; y: 5px; width: 25px; height: 24px;
+        x: root.plots-left + 366px; y: root.mode-top + 5px; width: 25px; height: 24px;
         icon-only: true;
         icon: @image-url("icons/add.png");
         text: @tr("Add");
@@ -1088,20 +1140,25 @@ export component ClassicFans inherits Window {
         enabled: root.on;
         clicked => { App.act("mode-add", 0, 0); }
     }
-    FanPanel { x: 271px; y: 38.5px; height: root.chart; fan: 0; title: @tr("CPU Fan Profile") + ", RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 0 : root.pointing == 0 ? -1 : root.pointing; } }
-    FanPanel { x: 271px; y: 48.5px + root.chart; height: root.chart; fan: 1; title: @tr("GPU Fan Profile") + ", RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 1 : root.pointing == 1 ? -1 : root.pointing; } }
-    if App.status.has-mid: FanPanel { x: 271px; y: 58.5px + 2 * root.chart; height: root.chart; fan: 2; title: @tr("Mid Fan Profile") + ", RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 2 : root.pointing == 2 ? -1 : root.pointing; } }
-    if App.status.has-xgm-fan: FanPanel { x: 271px; y: 38.5px + (root.count - 1) * (root.chart + 10px); height: root.chart; fan: 3; title: "XG Mobile, RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 3 : root.pointing == 3 ? -1 : root.pointing; } }
+    FanPanel {
+        x: root.plots-left; y: root.mode-top + 38.5px; height: root.chart; fan: 0;
+        title-start: snap-box.x + snap-box.width + 8px - self.x;
+        title: @tr("CPU Fan Profile") + ", RPM/" + Words.unit();
+        pointed(on) => { root.pointing = on ? 0 : root.pointing == 0 ? -1 : root.pointing; }
+    }
+    FanPanel { x: root.plots-left; y: root.mode-top + 48.5px + root.chart; height: root.chart; fan: 1; title: @tr("GPU Fan Profile") + ", RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 1 : root.pointing == 1 ? -1 : root.pointing; } }
+    if App.status.has-mid: FanPanel { x: root.plots-left; y: root.mode-top + 58.5px + 2 * root.chart; height: root.chart; fan: 2; title: @tr("Mid Fan Profile") + ", RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 2 : root.pointing == 2 ? -1 : root.pointing; } }
+    if App.status.has-xgm-fan: FanPanel { x: root.plots-left; y: root.mode-top + 38.5px + (root.count - 1) * (root.chart + 10px); height: root.chart; fan: 3; title: "XG Mobile, RPM/" + Words.unit(); pointed(on) => { root.pointing = on ? 3 : root.pointing == 3 ? -1 : root.pointing; } }
     property <int> pointing: -1;
     // `labelFansResult`。
     if root.pointing >= 0 || App.fans-result != "": Label {
-        x: 280px; y: root.foot - root.tuning - 24px; width: 380px; height: 16px;
+        x: root.plots-left + 9px; y: root.foot - root.tuning - 24px; width: 380px; height: 16px;
         text: root.pointing >= 0 ? @tr("Hold SHIFT to drag all points together") : App.fans-result;
         color: root.pointing >= 0 ? Classic.gray : Classic.turbo;
         overflow: elide;
     }
     for row[i] in App.fan-extras: Rectangle {
-        x: 271px; y: root.foot - root.tuning + i * 26px - 4px; width: 393px; height: 24px;
+        x: root.plots-left; y: root.foot - root.tuning + i * 26px - 4px; width: 393px; height: 24px;
         Label { x: 4px; width: 130px; text: Words.extra(row.id); }
         gap := Slider {
             x: 138px; width: 170px;
@@ -1114,52 +1171,54 @@ export component ClassicFans inherits Window {
         }
         Label { x: 312px; width: 78px; horizontal-alignment: right; text: Words.amount(row, gap.value); }
     }
-    Rectangle {
-        x: 274px; y: 40px; width: 92px; height: 19px;
+    snap-box := Rectangle {
+        x: root.plots-left + 3px; y: root.mode-top + 40px; width: snap.width + 4px; height: 19px;
         background: Classic.back;
-        Check {
-            x: 4px; width: 88px;
+        snap := Check {
+            x: 4px; width: max(88px, self.min-width);
             text: @tr("Clamp to Grid");
             checked: App.clamp;
             toggled(v) => { App.act("fan-clamp", v ? 1 : 0, 0); }
         }
     }
-    RButton {
-        x: 274px; y: root.foot; width: 123.5px; height: 24.5px;
-        text: @tr("Factory Defaults");
-        secondary: true;
-        enabled: root.on;
-        clicked => { App.act("fans-factory", 0, 0); }
-    }
-    if App.status.can-calibrate: RButton {
-        x: 404px; y: root.foot; width: 62px; height: 24.5px;
-        text: @tr("Calibrate");
-        secondary: true;
-        enabled: root.on && App.busy == Busy.none;
-        clicked => { App.act("calibrate", 0, 0); }
-    }
-    Rectangle {
-        x: 474px; y: root.foot; width: 188px; height: 24.5px;
-        background: Classic.second;
-        border-width: Classic.flat ? 0px : 0.5px;
-        border-color: Classic.border-second;
-        border-radius: 2.5px;
-        Check {
-            x: 8px; width: 174px;
-            text: @tr("Apply Fan Curve");
-            checked: App.status.apply-fans;
+    HorizontalLayout {
+        x: root.plots-left + 3px; y: root.foot; width: 388px; height: 24.5px;
+        spacing: 7px;
+        RButton {
+            width: max(123.5px, self.preferred-width + 8px);
+            text: @tr("Factory Defaults");
+            secondary: true;
+            enabled: root.on;
+            clicked => { App.act("fans-factory", 0, 0); }
+        }
+        if App.status.can-calibrate: RButton {
+            width: max(62px, self.preferred-width + 8px);
+            text: @tr("Calibrate");
+            secondary: true;
             enabled: root.on && App.busy == Busy.none;
-            toggled(v) => { App.act("apply-fans", v ? 1 : 0, 0); }
+            clicked => { App.act("calibrate", 0, 0); }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            background: Classic.second;
+            border-width: Classic.flat ? 0px : 0.5px;
+            border-color: Classic.border-second;
+            border-radius: 2.5px;
+            Check {
+                x: 8px; width: parent.width - 14px;
+                text: @tr("Apply Fan Curve");
+                checked: App.status.apply-fans;
+                enabled: root.on && App.busy == Busy.none;
+                toggled(v) => { App.act("apply-fans", v ? 1 : 0, 0); }
+            }
         }
     }
-    DialogLayer { x: 0; y: 0; width: 100%; height: 100%; }
 }
 
 component Section inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     background: Classic.second;
-    width: 488px;
     height: 26px;
     Title { x: 11px; icon: root.icon; text: root.text; }
 }
@@ -1252,27 +1311,30 @@ component Stepper inherits Count {
     }
 }
 
-export component ClassicExtra inherits Window {
+export component ClassicExtra inherits ClassicFrame {
     title: @tr("Extra Settings");
     icon: @image-url("icons/tray-standard.png");
     background: Classic.back;
     default-font-family: App.status.font != "" ? App.status.font : "Segoe UI";
     default-font-size: 12px;
     always-on-top: App.status.topmost;
-    width: 504px;
+    page-width: clamp(App.work-width, 480px, 504px);
+    property <length> right-edge: root.page-width - 16px;
+    property <length> key-margin: clamp((root.page-width - 464px) / 2, 8px, 16px);
     // 有几个可单独开关的灯区，就比只有键盘时多几行。
     pure function rank(bit: int) -> int {
         (bit > 1 && Words.has(App.status.key-zones, 1) ? 1 : 0) + (bit > 2 && Words.has(App.status.key-zones, 2) ? 1 : 0)
             + (bit > 4 && Words.has(App.status.key-zones, 4) ? 1 : 0) + (bit > 8 && Words.has(App.status.key-zones, 8) ? 1 : 0)
     }
-    property <length> shift: max(0, root.rank(16) - 1) * 22px;
+    property <length> extra-keys: max(0, App.bindings.length - 7) * 24.5px;
+    property <length> shift: root.extra-keys + max(0, root.rank(16) - 1) * 22px;
     // 只有部分机型有的开关和下拉框占的高度；原有的开关之间留有两行空位。
     // `panelACPI`，配置里有 `debug=1` 才有。
     property <length> acpi: App.debug ? 34px : 0px;
     property <length> lists: 545px + root.shift + root.checks + root.acpi;
     property <length> checks: max(0, App.option-checks.length + (App.status.xgm-light >= 0 ? 1 : 0) - 1) * 20.5px;
     property <length> more: root.acpi + root.checks + (App.option-lists.length + (App.e-cores.length > 0 ? 1 : 0)) * 27px;
-    height: 612px + root.shift + root.more;
+    page-height: 612px + root.shift + root.more;
     property <bool> dark: Classic.dark;
     changed dark => {
         App.themed(self.dark);
@@ -1281,10 +1343,10 @@ export component ClassicExtra inherits Window {
     FocusHome { }
     pure function seconds(value: int) -> string { value == 0 ? @tr("Off") : value + " (sec)" }
 
-    Section { x: 8px; y: 8px; icon: @image-url("icons/keyboard.png"); text: @tr("Key Bindings"); }
-    IconLink { x: 468px; y: 13px; icon: @image-url("icons/help.png"); label: @tr("Help"); clicked => { App.open-link("help"); } }
+    Section { x: 8px; y: 8px; width: root.right-edge; icon: @image-url("icons/keyboard.png"); text: @tr("Key Bindings"); }
+    IconLink { x: root.right-edge - 20px; y: 13px; icon: @image-url("icons/help.png"); label: @tr("Help"); clicked => { App.open-link("help"); } }
     RButton {
-        x: 386px; y: 12px; width: 74px; height: 18px;
+        x: root.right-edge - 102px; y: 12px; width: 74px; height: 18px;
         text: @tr("Reset");
         small: true;
         secondary: true;
@@ -1292,16 +1354,17 @@ export component ClassicExtra inherits Window {
     }
     for key[i] in App.bindings: Rectangle {
         x: 0; y: 42px + i * 24.5px; width: 100%; height: 20px;
-        Label { x: 19px; width: 90px; height: 20px; text: key.label + ":"; }
-        Combo {
-            x: 113px; width: 186px; height: 20px;
+        name := Label { x: root.key-margin + 3px; height: 20px; text: key.label + ":"; }
+        action-box := Combo {
+            x: max(name.x + name.preferred-width + 4px, min(113px, root.page-width - root.key-margin - 140px - self.width));
+            width: clamp(self.fitted-width, 186px, 250px); height: 20px;
             label: key.label + " Action";
             model: Words.key-actions(App.status.key-kind);
             index: key.action;
             selected(action) => { App.act("bind", key.slot, action); }
         }
         Rectangle {
-            x: 303.5px; width: 185px; height: 20px;
+            x: action-box.x + action-box.width + 4.5px; width: root.page-width - root.key-margin + 0.5px - self.x; height: 20px;
             background: Classic.button;
             border-width: 0.5px;
             border-color: Classic.border;
@@ -1318,9 +1381,9 @@ export component ClassicExtra inherits Window {
         }
     }
 
-    Section { x: 8px; y: 220px; icon: @image-url("icons/backlight.png"); text: @tr("Laptop Backlight"); }
+    Section { x: 8px; y: 220px + root.extra-keys; width: root.right-edge; icon: @image-url("icons/backlight.png"); text: @tr("Laptop Backlight"); }
     Slider {
-        x: 240px; y: 224px; width: 248px;
+        x: 240px; y: 224px + root.extra-keys; width: root.right-edge - self.x;
         label: @tr("Laptop Backlight");
         maximum: 3;
         actual: App.status.key-level;
@@ -1329,10 +1392,10 @@ export component ClassicExtra inherits Window {
     }
     for zone in [{ bit: 1, index: 0 }, { bit: 2, index: 1 }, { bit: 4, index: 2 }, { bit: 8, index: 3 }]: Rectangle {
         visible: Words.has(App.status.key-zones, zone.bit);
-        x: 19px; y: 252px + root.rank(zone.bit) * 22px; width: 468px; height: 18px;
-        Label { x: 0; width: 80px; height: 18px; text: Words.zone(zone.index); overflow: elide; }
+        x: 19px; y: 252px + root.extra-keys + root.rank(zone.bit) * 22px; width: root.right-edge - 20px; height: 18px;
+        Label { x: 0; width: 90px; height: 18px; text: Words.zone(zone.index); overflow: elide; }
         HorizontalLayout {
-            x: 84px;
+            x: 94px;
             alignment: start;
             spacing: 14px;
             for state in [
@@ -1349,7 +1412,7 @@ export component ClassicExtra inherits Window {
         }
     }
     if App.status.key-zones == 0: HorizontalLayout {
-        x: 19px; y: 252px; height: 18px;
+        x: 19px; y: 252px + root.extra-keys; height: 18px;
         alignment: start;
         spacing: 20px;
         for state in [
@@ -1363,18 +1426,18 @@ export component ClassicExtra inherits Window {
             toggled(v) => { App.act("key-power", App.status.key-power + (v ? state.bit : -state.bit), 0); }
         }
     }
-    Label { x: 18px; y: 278px + root.shift; width: 300px; height: 20px; text: @tr("Animation Speed"); }
+    Label { x: 18px; y: 278px + root.shift; width: root.right-edge - 188px; height: 20px; text: @tr("Animation Speed"); }
     Combo {
-        x: 339px; y: 277px + root.shift; width: 147px;
+        x: root.right-edge - 149px; y: 277px + root.shift; width: 147px;
         label: @tr("Animation Speed");
         model: [@tr("Slow"), @tr("Normal"), @tr("Fast")];
         index: App.status.key-speed;
         enabled: root.on && App.status.key-effects;
         selected(i) => { App.act("key-speed", i, 0); }
     }
-    Label { x: 18px; y: 302px + root.shift; width: 316px; height: 18px; overflow: elide; text: @tr("Backlight timeout plugged / on battery"); }
+    Label { x: 18px; y: 302px + root.shift; width: root.right-edge - 172px; height: 18px; overflow: elide; text: @tr("Backlight timeout plugged / on battery"); }
     Stepper {
-        x: 339px; y: 302px + root.shift;
+        x: root.right-edge - 149px; y: 302px + root.shift;
         label: @tr("Backlight Timeout when plugged");
         maximum: 3600;
         actual: App.status.key-timeout-ac;
@@ -1382,7 +1445,7 @@ export component ClassicExtra inherits Window {
         committed(to) => { App.act("key-timeout", 0, to); }
     }
     Stepper {
-        x: 416px; y: 302px + root.shift;
+        x: root.right-edge - 72px; y: 302px + root.shift;
         label: @tr("Backlight Timeout when on battery");
         maximum: 3600;
         actual: App.status.key-timeout-battery;
@@ -1390,16 +1453,16 @@ export component ClassicExtra inherits Window {
         committed(to) => { App.act("key-timeout", 1, to); }
     }
 
-    Section { x: 8px; y: 330px + root.shift; icon: @image-url("icons/settings.png"); text: @tr("Other"); }
-    IconLink { x: 448px; y: 335px + root.shift; icon: @image-url("icons/search.png"); label: @tr("Scan device IDs"); clicked => { App.act("scan", 0, 0); } }
-    IconLink { x: 468px; y: 335px + root.shift; icon: @image-url("icons/log.png"); label: @tr("Open log"); clicked => { App.act("open-log", 0, 0); } }
+    Section { x: 8px; y: 330px + root.shift; width: root.right-edge; icon: @image-url("icons/settings.png"); text: @tr("Other"); }
+    IconLink { x: root.right-edge - 40px; y: 335px + root.shift; icon: @image-url("icons/search.png"); label: @tr("Scan device IDs"); clicked => { App.act("scan", 0, 0); } }
+    IconLink { x: root.right-edge - 20px; y: 335px + root.shift; icon: @image-url("icons/log.png"); label: @tr("Open log"); clicked => { App.act("open-log", 0, 0); } }
     if App.debug: Rectangle {
         x: 0; y: 361px + root.shift; width: 100%; height: 24px;
         Title { x: 20px; icon: @image-url("icons/heartbeat.png"); text: @tr("ACPI DEVS Test") + (App.acpi-result == "" ? "" : " : " + App.acpi-result); }
-        command := TestField { x: 241px; width: 121px; label: @tr("Address"); text: "110034"; }
-        param := TestField { x: 366px; width: 64px; label: @tr("Value"); text: "0x0303"; }
+        command := TestField { x: 241px; width: root.right-edge - 367px; label: @tr("Address"); text: "110034"; }
+        param := TestField { x: root.right-edge - 122px; width: 64px; label: @tr("Value"); text: "0x0303"; }
         RButton {
-            x: 435px; width: 53px; height: 24px;
+            x: root.right-edge - 53px; width: 53px; height: 24px;
             text: @tr("Send");
             secondary: true;
             enabled: root.on;
@@ -1407,7 +1470,7 @@ export component ClassicExtra inherits Window {
         }
     }
     VerticalLayout {
-        x: 20px; y: 361px + root.shift + root.acpi; width: 468px;
+        x: 20px; y: 361px + root.shift + root.acpi; width: root.right-edge - self.x;
         alignment: start;
         spacing: 2.5px;
         if App.status.aspm >= 0: Check {
@@ -1475,9 +1538,9 @@ export component ClassicExtra inherits Window {
     // 只有部分机型有的下拉框和 CPU 核心数。
     for row[i] in App.option-lists: Rectangle {
         x: 0; y: root.lists + i * 27px; width: 100%; height: 22px;
-        Label { x: 20px; width: 340px; height: 20px; overflow: elide; text: Words.option(row.id); }
+        Label { x: 20px; width: root.right-edge - 148px; height: 20px; overflow: elide; text: Words.option(row.id); }
         Combo {
-            x: 366px; width: 122px;
+            x: root.right-edge - 122px; width: 122px;
             label: Words.option(row.id);
             model: Words.option-choices(row);
             index: row.value;
@@ -1507,7 +1570,7 @@ export component ClassicExtra inherits Window {
             selected(v) => { self.picked = v; }
         }
         RButton {
-            x: 384px; width: 104px; height: 22px;
+            x: 384px; width: root.right-edge - self.x; height: 22px;
             text: @tr("Apply");
             secondary: true;
             enabled: root.on && App.busy == Busy.none;
@@ -1517,7 +1580,7 @@ export component ClassicExtra inherits Window {
     if App.status.hibernate >= 0: Title { x: 20px; y: 551px + root.shift + root.more; icon: @image-url("icons/hibernate.png"); text: ""; }
     if App.status.hibernate >= 0: Label { x: 39px; y: 551px + root.shift + root.more; height: 20px; text: @tr("Time to hibernate in sleep on battery"); }
     if App.status.hibernate >= 0: Stepper {
-        x: 412px; y: 551px + root.shift + root.more; width: 76px;
+        x: root.right-edge - 76px; y: 551px + root.shift + root.more; width: 76px;
         label: @tr("Time to hibernate in sleep on battery");
         maximum: 3000000;
         step: 10;
@@ -1528,26 +1591,24 @@ export component ClassicExtra inherits Window {
     }
     Title { x: 20px; y: 580px + root.shift + root.more; icon: @image-url("icons/services.png"); text: App.busy == Busy.services ? App.busy-text : @tr("Asus Services Running") + ":  " + App.status.asus-services; tint: Classic.standard; }
     RButton {
-        x: 366px; y: 577px + root.shift + root.more; width: 124px; height: 24px;
+        x: root.right-edge - 122px; y: 577px + root.shift + root.more; width: 124px; height: 24px;
         text: App.status.asus-services > 0 ? @tr("Stop") : @tr("Start");
         secondary: true;
         enabled: root.on && App.status.asus-installed > 0 && App.busy == Busy.none;
         clicked => { App.act("asus-services", App.status.asus-services > 0 ? 0 : 1, 0); }
     }
-    DialogLayer { x: 0; y: 0; width: 100%; height: 100%; }
 }
 
 // `OverlayConfig`。大小和不透明度在操作后才写入。
-export component ClassicOverlay inherits Window {
+export component ClassicOverlay inherits ClassicFrame {
     title: @tr("Overlay");
     icon: @image-url("icons/tray-standard.png");
     background: Classic.back;
     default-font-family: App.status.font != "" ? App.status.font : "Segoe UI";
     default-font-size: 12px;
     always-on-top: App.status.topmost;
-    width: 400px;
-    height: 466px;
-    property <int> picking: -1;
+    page-width: 400px;
+    page-height: 466px;
     property <bool> dark: Classic.dark;
     changed dark => {
         App.themed(self.dark);
@@ -1556,17 +1617,21 @@ export component ClassicOverlay inherits Window {
 
     Check { x: 16px; y: 14px; text: @tr("Overlay"); checked: App.status.overlay; toggled(v) => { App.act("overlay", v ? 1 : 0, 0); } }
     Check { x: 150px; y: 14px; text: @tr("Overlay only in games"); checked: App.status.overlay-games; toggled(v) => { App.act("overlay-games", v ? 1 : 0, 0); } }
-    for item in [
-        { x: 0, mode: 1, text: @tr("Overlay" => "Light"), tint: Classic.eco },
-        { x: 1, mode: 0, text: @tr("Default"), tint: Classic.standard },
-        { x: 2, mode: 2, text: @tr("Overlay" => "Full"), tint: Classic.turbo },
-        { x: 3, mode: 3, text: @tr("Overlay" => "Complete"), tint: #ff8000 },
-    ]: RButton {
-        x: 16px + item.x * 93px; y: 44px; width: 88px; height: 30px;
-        text: item.text;
-        accent: item.tint;
-        active: App.status.overlay-mode == item.mode;
-        clicked => { App.act("overlay-mode", item.mode, 0); }
+    HorizontalLayout {
+        x: 16px; y: 44px; width: 367px; height: 30px;
+        spacing: 5px;
+        for item in [
+            { mode: 1, text: @tr("Overlay" => "Light"), tint: Classic.eco },
+            { mode: 0, text: @tr("Default"), tint: Classic.standard },
+            { mode: 2, text: @tr("Overlay" => "Full"), tint: Classic.turbo },
+            { mode: 3, text: @tr("Overlay" => "Complete"), tint: #ff8000 },
+        ]: RButton {
+            horizontal-stretch: 1;
+            text: item.text;
+            accent: item.tint;
+            active: App.status.overlay-mode == item.mode;
+            clicked => { App.act("overlay-mode", item.mode, 0); }
+        }
     }
     for block[i] in [
         "FPS", @tr("Temperatures"), @tr("Fan"), @tr("Chart"), @tr("Power"), @tr("Load"),
@@ -1622,45 +1687,63 @@ export component ClassicOverlay inherits Window {
         color: Classic.muted;
         text: @tr("The frame rate needs this app to run as administrator.");
     }
-    ColorLayer { x: 0; y: 0; width: 100%; height: 100%; slot <=> root.picking; back: Classic.back; fore: Classic.fore; line: Classic.gray; }
 }
 
 component UpdateTable inherits VerticalLayout {
     in property <[UpdateRow]> rows;
+    in property <length> table-width;
+    property <bool> compact: root.table-width < 620px;
     out property <UpdateRow> hovered;
     out property <length> hovered-y;
     out property <bool> any-hover: false;
     for row in root.rows: Rectangle {
-        height: 24px;
+        property <length> description: max(24px, category.preferred-height + 4px, title.preferred-height + 4px);
+        height: root.compact ? self.description + max(24px, link.preferred-height + 4px)
+                             : max(self.description, link.preferred-height + 4px);
         property <color> tint: row.state == 1 ? Classic.turbo : row.state == 0 ? Classic.eco : #808080;
-        Label { x: 16px; width: 136px; text: row.category; overflow: elide; accessible-role: AccessibleRole.text; }
-        Label { x: 160px; width: 242px; text: row.title; overflow: elide; accessible-role: AccessibleRole.text; }
-        Label { x: 411px; width: 90px; text: row.date; accessible-role: AccessibleRole.text; }
+        category := Label {
+            x: 16px; y: 0; width: min(136px, root.table-width * 0.26);
+            height: root.compact ? parent.description : parent.height;
+            text: row.category; wrap: word-wrap; accessible-role: AccessibleRole.text;
+        }
+        title := Label {
+            x: category.x + category.width + 8px; y: 0;
+            width: root.compact ? root.table-width - self.x - 4px : 242px;
+            height: category.height;
+            text: row.title; wrap: word-wrap; accessible-role: AccessibleRole.text;
+        }
+        Label {
+            x: root.compact ? 16px : 411px; y: link.y; width: 90px; height: link.height;
+            text: row.date; accessible-role: AccessibleRole.text;
+        }
         if row.state != 2: Rectangle {
-            x: 512px - self.width / 2;
+            x: link.x - 12px - self.width / 2;
+            y: link.y + (link.height - self.height) / 2;
             width: row.state == 1 ? 8px : 3px;
             height: self.width;
             border-radius: self.width / 2;
             background: parent.tint;
         }
         link := Label {
-            x: 524px;
-            width: min(self.preferred-width, 118px);
+            x: root.compact ? max(124px, title.x) : 524px;
+            y: root.compact ? parent.description : 0px;
+            width: min(self.preferred-width, root.table-width - self.x);
+            height: parent.height - self.y;
             text: row.version;
             color: parent.tint;
             font-weight: row.state == 1 ? 700 : 400;
-            overflow: elide;
+            wrap: word-wrap;
         }
         Rectangle {
             x: link.x;
-            y: 19px;
+            y: link.y + (link.height + link.preferred-height) / 2;
             width: link.width;
             height: 0.5px;
             background: parent.tint;
         }
         touch := Hit {
-            x: link.x;
-            width: link.width;
+            x: link.x; y: link.y;
+            width: link.width; height: link.height;
             mouse-cursor: pointer;
             accessible-role: button;
             accessible-label: row.title + " " + row.version + (row.state == 1 ? ", " + @tr("Update Available") : row.state == 0 ? ", " + @tr("Updated") : "");
@@ -1682,34 +1765,34 @@ export component ClassicUpdates inherits Window {
     default-font-family: App.status.font != "" ? App.status.font : "Segoe UI";
     default-font-size: 12px;
     always-on-top: App.status.topmost;
-    min-width: 655px;
-    max-width: 655px;
-    min-height: 300px;
-    preferred-height: 588px;
+    width: min(655px, App.work-width);
+    min-height: min(300px, App.work-height);
+    preferred-height: min(588px, App.work-height);
+    max-height: App.work-height;
     property <bool> dark: Classic.dark;
     changed dark => {
         App.themed(self.dark);
     }
 
     ScrollView {
-        x: 0; y: 0; width: 100%; height: root.height - 62px;
-        content-width: 640px;
+        x: 0; y: 0; width: 100%; height: max(0px, footer.y);
+        content-width: max(300px, root.width - 15px);
         content-height: body.preferred-height;
         body := VerticalLayout {
-            width: 640px;
+            width: max(300px, root.width - 15px);
             alignment: start;
             Rectangle {
                 height: 40px;
                 Title { x: 15px; y: 10px; icon: @image-url("icons/cpu.png"); text: "BIOS"; }
                 Label {
-                    x: 412px; y: 8px; width: 190px; height: 22px;
+                    x: parent.width - 228px; y: 8px; width: 190px; height: 22px;
                     text: App.updates-loading ? @tr("Checking") : App.updates-error != "" ? @tr("Check failed") : App.new-updates > 0 ? @tr("New updates") + ": " + App.new-updates : @tr("No new updates");
                     font-weight: 700;
                     color: App.new-updates > 0 || App.updates-error != "" ? Classic.turbo : App.updates-loading ? Classic.muted : Classic.eco;
                     accessible-role: AccessibleRole.text;
                 }
                 RButton {
-                    x: 607px; y: 7px; width: 24px; height: 21px;
+                    x: parent.width - 33px; y: 7px; width: 24px; height: 21px;
                     secondary: true;
                     enabled: !App.updates-loading;
                     accessible-label: @tr("Refresh");
@@ -1718,63 +1801,77 @@ export component ClassicUpdates inherits Window {
                 }
             }
             if App.updates-error != "": Label {
-                height: 40px;
+                height: max(40px, self.preferred-height);
                 x: 16px;
-                width: 600px;
+                width: body.width - 40px;
                 text: App.updates-error;
                 wrap: word-wrap;
                 accessible-role: AccessibleRole.text;
             }
-            bios := UpdateTable { rows: App.bios-updates; }
+            bios := UpdateTable { rows: App.bios-updates; table-width: body.width; }
             Rectangle {
                 height: 42px;
                 Title { x: 15px; y: 11px; icon: @image-url("icons/software.png"); text: @tr("Drivers and Software"); }
             }
-            drivers := UpdateTable { rows: App.driver-updates; }
+            drivers := UpdateTable { rows: App.driver-updates; table-width: body.width; }
             Rectangle { height: 10px; }
         }
     }
-    Rectangle {
-        y: root.height - 62px;
-        height: 62px;
-        background: Classic.back;
-        Label { x: 15px; y: 6px; height: 21px; text: @tr("Serial"); font-weight: 700; }
-        serial := TextInput {
-            x: 109px; y: 6px; width: 300px; height: 21px;
-            text: App.serial;
-            read-only: true;
-            single-line: true;
-            color: Classic.fore;
-            vertical-alignment: center;
-            accessible-role: AccessibleRole.text;
-            accessible-label: @tr("Serial");
+    footer := VerticalLayout {
+        x: 0; y: root.height - self.height;
+        width: 100%; height: self.preferred-height;
+        padding-left: 15px; padding-right: 19px;
+        padding-top: 6px; padding-bottom: 8px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            Label { width: 81px; min-height: 21px; text: @tr("Serial"); font-weight: 700; wrap: word-wrap; }
+            TextInput {
+                horizontal-stretch: 1;
+                text: App.serial;
+                read-only: true;
+                single-line: true;
+                color: Classic.fore;
+                vertical-alignment: center;
+                accessible-role: AccessibleRole.text;
+                accessible-label: @tr("Serial");
+            }
         }
-        Label { x: 15px; y: 33px; height: 21px; text: @tr("Legend"); font-weight: 700; }
-        for item[i] in [
-            { text: @tr("Can't check local version"), tint: #808080 },
-            { text: @tr("Updated"), tint: Classic.eco },
-            { text: @tr("Update Available"), tint: Classic.turbo },
-        ]: Rectangle {
-            x: 104px + i * 180px;
-            y: 33px;
-            width: 172px;
-            height: 21px;
-            background: item.tint;
-            Label { x: 5px; width: parent.width - 10px; text: item.text; color: white; overflow: elide; }
+        FlexboxLayout {
+            alignment: stretch;
+            spacing: 8px;
+            Label { width: root.width < 480px ? root.width - 34px : 81px; min-height: 21px; text: @tr("Legend"); font-weight: 700; wrap: word-wrap; }
+            for item in [
+                { text: @tr("Can't check local version"), tint: #808080 },
+                { text: @tr("Updated"), tint: Classic.eco },
+                { text: @tr("Update Available"), tint: Classic.turbo },
+            ]: Rectangle {
+                horizontal-stretch: 1;
+                preferred-width: 90px;
+                min-height: 21px;
+                background: item.tint;
+                HorizontalLayout {
+                    padding-left: 5px; padding-right: 5px;
+                    padding-top: 2px; padding-bottom: 2px;
+                    Label { text: item.text; color: white; wrap: word-wrap; }
+                }
+            }
         }
     }
     property <bool> tip: (bios.any-hover && bios.hovered.installed != "") || (drivers.any-hover && drivers.hovered.installed != "");
     property <UpdateRow> about: bios.any-hover ? bios.hovered : drivers.hovered;
     if root.tip: Rectangle {
-        x: 330px;
-        y: root.height - 104px;
-        width: 310px;
-        height: 38px;
+        x: root.width - self.width - 15px;
+        y: max(0px, footer.y - self.height - 4px);
+        width: min(310px, root.width - 30px);
+        height: max(38px, details.preferred-height + 8px);
         background: Classic.second;
         border-width: 1px;
         border-color: Classic.gray;
-        Label {
+        details := Label {
             x: 8px;
+            width: parent.width - 16px;
+            wrap: word-wrap;
             text: @tr("Download: {0}", root.about.version) + "\n" + @tr("Installed: {0}", root.about.installed);
             font-size: 11px;
         }

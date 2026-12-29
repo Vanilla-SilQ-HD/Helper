@@ -567,7 +567,7 @@ impl GameOverlay {
     }
 }
 
-fn screen_info(monitor: HMONITOR) -> Option<MONITORINFOEXW> {
+pub(crate) fn screen_info(monitor: HMONITOR) -> Option<MONITORINFOEXW> {
     let mut info = MONITORINFOEXW::default();
     info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
     let read = unsafe { GetMonitorInfoW(monitor, (&raw mut info).cast()) } != 0;

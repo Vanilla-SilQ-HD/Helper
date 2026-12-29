@@ -40,8 +40,7 @@ use asus_planner::orchestration::lid_settle_delay_ms;
 use asus_planner::updates::{Release, Update, UpdateStatus, bios_and_model};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::{
-    CloseRequestResponse, ComponentHandle, Global, Model, ModelRc, PhysicalPosition, SharedString,
-    VecModel,
+    CloseRequestResponse, ComponentHandle, Global, Model, ModelRc, SharedString, VecModel,
 };
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
@@ -49,7 +48,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
-use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HWND, RECT};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HWND};
 use windows_sys::Win32::Globalization::{
     GetUserDefaultLocaleName, GetUserDefaultUILanguage, LCIDToLocaleName,
 };
@@ -64,14 +63,15 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DeleteMenu, GWL_EXSTYLE, GWL_STYLE, GetSystemMenu, GetWindowLongPtrW, HTCAPTION, MF_BYCOMMAND,
-    SC_MOVE, SPI_GETCLIENTAREAANIMATION, SPI_GETWORKAREA, SW_SHOWNORMAL, SWP_FRAMECHANGED,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW,
-    SetWindowPos, SystemParametersInfoW, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
+    SC_MOVE, SPI_GETCLIENTAREAANIMATION, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
+    SystemParametersInfoW, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
 };
 
 mod changes;
 mod gadgets;
 mod options;
+mod placement;
 mod questions;
 mod queue;
 mod toast;
@@ -79,6 +79,7 @@ use crate::ally::manager::{Ally, Command as AllyCommand, fps_text};
 use crate::matrix::manager::{Command as MatrixCommand, Matrix};
 use changes::Changes;
 use gadgets::{Gadgets, parse_color};
+use placement::Place;
 use questions::Question;
 use queue::{Queue, Request, Turn};
 
@@ -967,11 +968,18 @@ fn connect_tray(tray: &Tray) {
 
 impl Core {
     /// 建窗口时接一次：列表共用，回调带上来源窗口。
-    fn connect<'a, W>(&self, window: &'a W, view: View)
+    fn connect<W>(&self, window: &W, view: View)
     where
         W: ComponentHandle + 'static,
-        App<'a>: Global<'a, W>,
+        for<'a> App<'a>: Global<'a, W>,
     {
+        placement::watch(
+            window.window(),
+            matches!(view, View::Classic | View::Panel),
+            || {
+                with(|core| core.fit_windows());
+            },
+        );
         let app = window.global::<App>();
         let lists = &self.lists;
         app.set_cpu_curve(ModelRc::from(Rc::clone(&lists.curves[0])));
@@ -1081,19 +1089,14 @@ impl Core {
             }
             open_link(&name);
         });
-        let weak = window.as_weak();
-        // 读数到了以后可能多出一行，重新对齐工作区下边缘。
-        app.on_resized(move || {
-            let place = match view {
-                View::Device => with(|core| core.beside_main()),
-                // 刚打开时内容变了，仍按打开时的位置摆放。
-                _ if OPENING.load(Ordering::Acquire) => Some(Place::Corner),
-                _ => Some(Place::Resized),
-            };
-            if let Some(place) = place {
-                settle(weak.clone(), place, view == View::Device, false, 0);
-            }
-        });
+        if view == View::Device {
+            let weak = window.as_weak();
+            app.on_resized(move || {
+                if let Some(place) = with(|core| core.beside_main()) {
+                    settle(weak.clone(), place, true, false, 0);
+                }
+            });
+        }
         let weak = window.as_weak();
         app.on_themed(move |dark| {
             if let Some(window) = weak.upgrade() {
@@ -1214,7 +1217,7 @@ impl Core {
             // 先填内容再显示，窗口一出现就是最终高度。
             self.push();
             self.pop_badge();
-            show(self.classic.as_ref(), Place::Corner)
+            show(self.classic.as_ref(), Place::corner())
         } else {
             if self.panel.is_none() {
                 self.panel = ModernPanel::new().ok();
@@ -1223,7 +1226,7 @@ impl Core {
                 }
             }
             self.push();
-            show(self.panel.as_ref(), Place::Corner)
+            show(self.panel.as_ref(), Place::corner())
         };
         if shown {
             self.sensor_wait
@@ -1561,10 +1564,7 @@ impl Core {
         } else {
             self.panel.as_ref().map(ComponentHandle::window)
         };
-        main.map_or(Place::Centre, |window| {
-            let (position, size) = (window.position(), window.size());
-            Place::LeftOf(position.x, position.y + size.height as i32)
-        })
+        main.map_or(Place::Centre, Place::beside)
     }
 
     fn save_prefs(&self) {
@@ -3471,6 +3471,7 @@ impl Core {
             }
             Event::PowerStatus => self.schedule_power_check(),
             Event::DisplayChanged => {
+                self.fit_windows();
                 self.schedule_clamshell();
                 let force = self.control.is("screen_force");
                 if force {
@@ -3487,7 +3488,10 @@ impl Core {
                     }
                 });
             }
-            Event::SettingsChanged => self.keep_title_bars(),
+            Event::SettingsChanged => {
+                self.fit_windows();
+                self.keep_title_bars();
+            }
             Event::Locked => {
                 self.session_locked = true;
                 self.control.aura.locked.store(true, Ordering::Release);
@@ -3519,6 +3523,19 @@ impl Core {
             }
             _ => {}
         }
+    }
+
+    fn fit_windows(&self) {
+        let previous = self.beside_main();
+        placement::refresh(self.classic.as_ref(), Place::Resized);
+        placement::refresh(self.panel.as_ref(), Place::Resized);
+        let current = self.beside_main();
+        placement::refresh_side(self.fans.as_ref(), previous, current);
+        placement::refresh_side(self.extra.as_ref(), previous, current);
+        placement::refresh_side(self.updates.as_ref(), previous, current);
+        placement::refresh_side(self.overlay_settings.as_ref(), previous, current);
+        placement::refresh_side(self.gadgets.window.as_ref(), previous, current);
+        placement::refresh_side(self.modern.as_ref(), previous, current);
     }
 
     /// `ui_mode` 指定深浅时，winit 仍会在 Windows 换色后改标题栏，等它改完再换回来。
@@ -4175,34 +4192,22 @@ fn animations_enabled() -> bool {
     enabled != 0
 }
 
-#[derive(Clone, Copy)]
-enum Place {
-    /// 首次显示时放在工作区中央。
-    Centre,
-    /// 与源码一样靠工作区右下角。
-    Corner,
-    /// 主窗口换了大小（`SettingsForm_Resize`）：在 ROG Ally 上也靠右下角。
-    Resized,
-    /// 右边缘和下边缘对齐到给定坐标。
-    LeftOf(i32, i32),
-}
-
 /// 显示窗口、放到位置并取得前台。
-fn show<W: ComponentHandle + 'static>(window: Option<&W>, place: Place) -> bool {
+fn show<W: ComponentHandle + 'static>(window: Option<&W>, place: Place) -> bool
+where
+    for<'a> App<'a>: Global<'a, W>,
+{
     let Some(window) = window else { return false };
     let first = !window.window().is_visible();
+    if first {
+        placement::prepare(window, place);
+    }
     if window.show().is_err() {
         return false;
-    }
-    if matches!(place, Place::Corner) {
-        OPENING.store(true, Ordering::Release);
     }
     settle(window.as_weak(), place, first, true, 100);
     true
 }
-
-/// 主窗口刚打开，还没有放到位置上。
-static OPENING: AtomicBool = AtomicBool::new(false);
 
 /// ROG Ally：主窗口离屏幕下边缘远一些。
 static HANDHELD: AtomicBool = AtomicBool::new(false);
@@ -4217,12 +4222,17 @@ fn settle<W: ComponentHandle + 'static>(
     first: bool,
     take_focus: bool,
     tries: u32,
-) {
+) where
+    for<'a> App<'a>: Global<'a, W>,
+{
     slint::Timer::single_shot(Duration::from_millis(10), move || {
         let Some(component) = weak.upgrade() else {
             return;
         };
         let window = component.window();
+        if !window.is_visible() {
+            return;
+        }
         let Some(handle) = handle(window) else {
             if tries > 0 {
                 settle(weak, place, first, take_focus, tries - 1);
@@ -4244,62 +4254,19 @@ fn settle<W: ComponentHandle + 'static>(
             if first && dark >= 0 {
                 theme_title_bar(window, dark == 1);
             }
-            if matches!(place, Place::Corner) {
+            if matches!(place, Place::Corner(_)) {
                 // 从托盘弹出的窗口固定在角落：没有“移动”这一项，标题栏就拖不动。
                 DeleteMenu(GetSystemMenu(handle, 0), SC_MOVE, MF_BYCOMMAND);
                 round_corners(handle);
             }
-            if first || matches!(place, Place::Corner | Place::Resized) {
-                move_to(window, handle, place);
-            }
-            if take_focus && matches!(place, Place::Corner) {
-                // 打开时改过的内容在下一轮事件之前才通知换了大小。
-                slint::Timer::single_shot(Duration::ZERO, || {
-                    OPENING.store(false, Ordering::Release);
-                });
+            if first || matches!(place, Place::Corner(_) | Place::Resized) {
+                placement::fit(&component, place, true);
             }
             if take_focus {
                 SetForegroundWindow(handle);
             }
         }
     });
-}
-
-unsafe fn move_to(window: &slint::Window, handle: HWND, place: Place) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetSystemMetrics, GetWindowRect, SM_CYSCREEN,
-    };
-    let (mut area, mut frame) = (RECT::default(), RECT::default());
-    unsafe {
-        SystemParametersInfoW(SPI_GETWORKAREA, 0, (&raw mut area).cast(), 0);
-        GetWindowRect(handle, &mut frame);
-    }
-    let (width, height) = (frame.right - frame.left, frame.bottom - frame.top);
-    let gap = (10.0 * window.scale_factor()) as i32;
-    if matches!(place, Place::Corner) && HANDHELD.load(Ordering::Acquire) {
-        let screen = unsafe { GetSystemMetrics(SM_CYSCREEN) };
-        window.set_position(PhysicalPosition::new(
-            (area.right - gap - width).max(area.left),
-            interface::ally_top(screen, height),
-        ));
-        return;
-    }
-    let (right, bottom) = match place {
-        Place::LeftOf(x, y) => (x, y),
-        // `IsTaskbarTop`：任务栏在上方时靠右上角。
-        Place::Corner | Place::Resized if area.top > 0 => {
-            (area.right - gap, area.top + gap + height)
-        }
-        Place::Corner | Place::Resized => (area.right - gap, area.bottom - gap),
-        Place::Centre => (
-            (area.left + area.right + width) / 2,
-            (area.top + area.bottom + height) / 2,
-        ),
-    };
-    window.set_position(PhysicalPosition::new(
-        (right - width).max(area.left),
-        (bottom - height).max(area.top),
-    ));
 }
 
 pub fn handle(window: &slint::Window) -> Option<HWND> {

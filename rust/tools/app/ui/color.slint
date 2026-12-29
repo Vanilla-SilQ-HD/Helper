@@ -1,6 +1,7 @@
 // 颜色选择器，两种外观共用；配色由使用的窗口给出。
 import { App, Words } from "state.slint";
 import { Hit } from "input.slint";
+import { PageViewport } from "viewport.slint";
 
 // 可以改的颜色：0 至 2 是灯，10 和 11 是浮层的 CPU 和 GPU。
 global Slots {
@@ -82,6 +83,16 @@ component Spot inherits Rectangle {
     TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
+component PickerLayer inherits Rectangle {
+    background: #00000090;
+    TouchArea { }
+    PageViewport {
+        page-width: max(300px, root.width);
+        page-height: max(238px, root.height);
+        @children
+    }
+}
+
 // `RColorPicker`，盖在窗口上的一层。松开鼠标时才提交，设备跟着变；取消时恢复打开前的颜色。
 export component ColorPicker inherits Rectangle {
     in property <bool> open;
@@ -101,9 +112,7 @@ export component ColorPicker inherits Rectangle {
         if (root.value != root.original) { root.picked(root.original); }
         root.closed();
     }
-    if root.open: Rectangle {
-        background: #00000090;
-        TouchArea { }
+    if root.open: PickerLayer {
         FocusScope {
             init => { self.focus(); }
             key-pressed(event) => {
@@ -145,15 +154,18 @@ export component ColorPicker inherits Rectangle {
             }
             function apply(value: int) { self.load(value); self.commit(); }
             init => { root.original = root.paint; self.load(root.paint); }
-            width: 371px;
-            height: root.needed - 8px;
+            width: min(371px, parent.width - 8px);
+            height: min(root.needed, parent.height) - 8px;
+            // 收窄色板和预览，不缩小输入框和按钮。
+            property <length> step: (self.width - 21px) / 14;
+            property <length> cut: root.needed - 8px - self.height;
             background: root.back;
             border-width: 1px;
             border-color: root.line;
             border-radius: 6px;
             TouchArea { }
             square := Rectangle {
-                x: 12px; y: 12px; width: 190px; height: 130px;
+                x: 12px; y: 12px; width: box.width - 181px; height: 130px - box.cut;
                 clip: true;
                 background: hsv(box.hue, 1, 1);
                 Rectangle { background: @linear-gradient(90deg, #ffffff 0%, #ffffff00 100%); }
@@ -181,7 +193,7 @@ export component ColorPicker inherits Rectangle {
                 }
             }
             bar := Rectangle {
-                x: 212px; y: 12px; width: 16px; height: 130px;
+                x: square.x + square.width + 10px; y: square.y; width: 16px; height: square.height;
                 background: @linear-gradient(180deg, #ff0000 0%, #ffff00 16.7%, #00ff00 33.3%, #00ffff 50%, #0000ff 66.7%, #ff00ff 83.3%, #ff0000 100%);
                 Rectangle {
                     x: -2px;
@@ -201,9 +213,9 @@ export component ColorPicker inherits Rectangle {
                     }
                 }
             }
-            Rectangle { x: 242px; y: 12px; width: 117px; height: 68px; border-width: 1px; border-color: root.line; background: Words.paint(root.value); }
+            swatch := Rectangle { x: box.width - 129px; y: 12px; width: 117px; height: 68px - box.cut; border-width: 1px; border-color: root.line; background: Words.paint(root.value); }
             Rectangle {
-                x: 242px; y: 90px; width: 117px; height: 24px;
+                x: swatch.x; y: 90px - box.cut; width: swatch.width; height: 24px;
                 border-width: 1px;
                 border-color: input.has-focus ? root.fore : root.line;
                 border-radius: 4px;
@@ -234,26 +246,28 @@ export component ColorPicker inherits Rectangle {
                 }
             }
             Text {
-                x: 242px; y: 122px; width: 117px; height: 16px;
+                x: swatch.x; y: 122px - box.cut; width: swatch.width; height: 16px;
                 color: root.fore; font-size: 11px;
                 text: "R " + Words.paint(root.value).red + "   G " + Words.paint(root.value).green + "   B " + Words.paint(root.value).blue;
             }
             for value[i] in box.presets: Spot {
-                x: 12px + Math.mod(i, 14) * 25px; y: 152px + Math.floor(i / 14) * 25px;
+                x: 12px + Math.mod(i, 14) * box.step; y: 152px - box.cut + Math.floor(i / 14) * 25px;
+                width: box.step - 3px;
                 paint: box.number(value);
                 line: root.line;
                 selected: box.active == i;
                 clicked => { box.active = i; box.apply(box.number(value)); }
             }
             for value[i] in App.custom-colors: Spot {
-                x: 12px + i * 25px; y: 208px;
+                x: 12px + i * box.step; y: 208px - box.cut;
+                width: box.step - 3px;
                 paint: value;
                 line: root.line;
                 selected: box.active == 28 + i;
                 clicked => { box.active = 28 + i; box.apply(value); }
             }
             HorizontalLayout {
-                x: 12px; y: 244px; width: 347px; height: 24px;
+                x: 12px; y: 244px - box.cut; width: box.width - 24px; height: 24px;
                 spacing: 8px;
                 if root.random: PickerButton {
                     text: @tr("Random");

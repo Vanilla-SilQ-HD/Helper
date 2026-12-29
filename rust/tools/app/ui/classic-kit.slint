@@ -2,6 +2,7 @@
 import { Palette, ScrollView } from "std-widgets.slint";
 import { App } from "state.slint";
 import { Grip, Hit, Slide } from "input.slint";
+import { DialogBody } from "viewport.slint";
 
 export global Classic {
     out property <bool> dark: Palette.color-scheme != ColorScheme.light;
@@ -48,8 +49,7 @@ export component Title inherits Rectangle {
     in property <image> icon;
     in property <string> text;
     in property <color> tint: Classic.fore;
-    // 右边还有读数的标题填窗口的底色：标题太长时盖住读数，不和它叠在一起。
-    in property <color> cover: transparent;
+    out property <length> fitted-width: caption.x + caption.preferred-width;
     height: 20px;
     Image {
         x: 0;
@@ -58,8 +58,7 @@ export component Title inherits Rectangle {
         source: root.icon;
         colorize: root.tint;
     }
-    Rectangle { x: label.x; width: label.preferred-width + 4px; background: root.cover; }
-    label := Label {
+    caption := Label {
         x: 18.5px;
         text: root.text;
         font-weight: 700;
@@ -174,6 +173,7 @@ export component RButton inherits Rectangle {
 }
 
 export component Combo inherits Rectangle {
+    out property <length> fitted-width: selected-text.preferred-width + 23px;
     in property <[string]> model;
     in property <int> index: -1;
     in property <string> label;
@@ -201,7 +201,7 @@ export component Combo inherits Rectangle {
         // 自动化可用序号直接选取。
         if (v.is-float()) { root.selected(v.to-float()); }
     }
-    Label {
+    selected-text := Label {
         x: 5.5px;
         width: parent.width - 22px;
         text: root.index >= 0 && root.index < root.model.length ? root.model[root.index] : "";
@@ -249,9 +249,14 @@ export component Combo inherits Rectangle {
     }
     popup := PopupWindow {
         y: root.height;
-        width: root.width;
-        property <bool> long: root.model.length > 20;
-        height: min(20, root.model.length) * 20px + 2px;
+        property <int> rows: clamp(floor((App.work-height - 2px) / 20px), 1, 20);
+        property <bool> long: root.model.length > self.rows;
+        height: min(self.rows, root.model.length) * 20px + 2px;
+        width: min(App.work-width, max(root.width, labels.preferred-width + (self.long ? 22px : 12px)));
+        labels := VerticalLayout {
+            visible: false;
+            for name in root.model: Label { text: name; accessible-role: none; }
+        }
         Rectangle {
             background: Classic.button;
             border-width: 1px;
@@ -263,7 +268,7 @@ export component Combo inherits Rectangle {
                 height: parent.height - 2px;
                 content-height: root.model.length * 20px;
                 // 打开时让选中的一项露出来。
-                init => { self.content-y = -max(0, min(root.index - 9, root.model.length - 20)) * 20px; }
+                init => { self.content-y = -clamp(root.index - floor((popup.rows - 1) / 2), 0, root.model.length - popup.rows) * 20px; }
                 for text[i] in root.model: Rectangle {
                     y: i * 20px;
                     height: 20px;
@@ -280,6 +285,8 @@ export component Combo inherits Rectangle {
                 background: hover.has-hover ? #0078d7 : transparent;
                 Label {
                     x: 5px;
+                    width: parent.width - 10px;
+                    overflow: elide;
                     text: text;
                     color: hover.has-hover ? white : Classic.fore;
                 }
@@ -451,11 +458,7 @@ export component DialogLayer inherits Rectangle {
                     font-size: 13px;
                     wrap: word-wrap;
                 }
-                Label {
-                    text: App.dialog.body;
-                    wrap: word-wrap;
-                    accessible-role: AccessibleRole.text;
-                }
+                DialogBody { foreground: Classic.fore; }
                 HorizontalLayout {
                     alignment: end;
                     spacing: 7px;

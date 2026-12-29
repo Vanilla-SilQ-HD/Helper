@@ -767,7 +767,13 @@ fn a_wide_translated_panel_leaves_a_scrollable_side_window() {
 fn long_profile_names_keep_their_original_mode_index() {
     slint::platform::set_platform(Box::new(Memory)).unwrap();
     let compiled = compile(&root(), &["PreviewTufPanel"]);
-    for scale in [1., 1.25, 2.5] {
+    for (scale, custom) in [
+        (1., true),
+        (1.25, true),
+        (1.25, false),
+        (2.5, true),
+        (2.5, false),
+    ] {
         let page = compiled
             .component("PreviewTufPanel")
             .unwrap()
@@ -775,8 +781,13 @@ fn long_profile_names_keep_their_original_mode_index() {
             .unwrap();
         set_screen(&page, scale, 1200., 510.);
         let desk = Desk::show(page, true);
+        if !custom {
+            // 选中内置模式时，下拉框有提示文字，但仍可直接从文字上点开。
+            desk.input(&Input::Mode(1));
+            desk.input(&Input::Wait(500));
+        }
         let list = desk.bounds(AccessibleRole::Combobox, "Custom modes");
-        let at = list.center();
+        let at = LogicalPosition::new(list.min_x() + 40., list.center().y);
         desk.click(&[(at.x, at.y)], true);
         desk.input(&Input::Wait(500));
         assert!(desk.calls.borrow().is_empty());

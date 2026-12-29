@@ -873,13 +873,26 @@ export component ModernPanel inherits ModernFrame {
             enabled: root.on;
             selected(i) => { App.act("mode-pick", i + 3, 0); }
         }
-        if root.mode-list: ModeBox {
+        if root.mode-list: Rectangle {
             height: 32px;
-            accessible-label: @tr("Custom modes");
-            enabled: root.on;
-            model: App.custom-modes;
-            actual: App.status.mode > 2 ? App.status.mode-index - 3 : -1;
-            chosen(i) => { App.act("mode-pick", i + 3, 0); }
+            custom := ModeBox {
+                width: 100%;
+                height: 100%;
+                accessible-label: @tr("Custom modes");
+                enabled: root.on;
+                model: App.custom-modes;
+                actual: App.status.mode > 2 ? App.status.mode-index - 3 : -1;
+                chosen(i) => { App.act("mode-pick", i + 3, 0); }
+            }
+            if custom.current-index < 0: Text {
+                x: 12px;
+                width: parent.width - 44px;
+                vertical-alignment: center;
+                color: Palette.foreground;
+                text: @tr("Custom modes");
+                overflow: elide;
+                accessible-role: none;
+            }
         }
         gpu := Line {
             // 有 MUX 时多一个选项，名称一栏让出位置。

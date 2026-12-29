@@ -45,9 +45,12 @@ impl Place {
         let Self::Beside(main) = self else {
             return false;
         };
-        (side.right == main.left || side.left == main.right)
+        ((side.right == main.left || side.left == main.right)
             && side.top < main.bottom
-            && side.bottom > main.top
+            && side.bottom > main.top)
+            || ((side.bottom == main.top || side.top == main.bottom)
+                && side.left < main.right
+                && side.right > main.left)
     }
 
     fn area(self, hwnd: Option<HWND>, scale: f32) -> Option<Area> {
@@ -99,21 +102,52 @@ struct Area {
     scale: f32,
 }
 
+enum Dock {
+    Left,
+    Right,
+    Above,
+    Below,
+}
+
 impl Area {
     fn gap(&self) -> i32 {
         (10.0 * self.scale).round() as i32
+    }
+
+    // 竖屏上优先利用主窗口上方或下方的空间，避免把旁边的窗口挤成窄条。
+    // 初次显示时边框尚未确定，选边只依赖主窗口和工作区。
+    fn dock(&self, main: RECT) -> (Dock, i32) {
+        let area = self.work;
+        let left = main.left - area.left - self.gap();
+        let right = area.right - main.right - self.gap();
+        let above = main.top - area.top - self.gap();
+        let below = area.bottom - main.bottom - self.gap();
+        if (left.max(right) as f32) < 356.0 * self.scale
+            && above.max(below) as f32 >= 340.0 * self.scale
+        {
+            if above >= below {
+                (Dock::Above, above)
+            } else {
+                (Dock::Below, below)
+            }
+        } else if left >= right {
+            (Dock::Left, left)
+        } else {
+            (Dock::Right, right)
+        }
     }
 
     fn limits(&self, place: Place, border: (i32, i32)) -> (f32, f32) {
         let gap = self.gap();
         let area = self.work;
         let mut width = area.right - area.left - 2 * gap;
-        let height = area.bottom - area.top - 2 * gap;
+        let mut height = area.bottom - area.top - 2 * gap;
         if let Place::Beside(main) = place {
-            let room = (main.left - area.left).max(area.right - main.right) - gap;
-            // 屏幕窄时让两栏改排成一栏。至少留出能操作的宽度。
-            if (room - border.0) as f32 >= 320.0 * self.scale {
-                width = width.min(room);
+            match self.dock(main) {
+                (Dock::Above | Dock::Below, room) => height = height.min(room),
+                // 长译文使主窗口更宽时，允许横向滚动，至少留出能操作的宽度。
+                (_, room) if room as f32 >= 240.0 * self.scale => width = width.min(room),
+                _ => {}
             }
         }
         let logical = |v: i32| ((v as f32 / self.scale).floor()).max(1.0);
@@ -146,15 +180,23 @@ impl Area {
                 let top = area.top > self.screen.top;
                 (right - gap, if top { area.top + gap } else { bottom - gap })
             }
-            Place::Beside(main) => {
-                let left = main.left - width;
-                let x = if left < area.left && main.right <= right {
-                    main.right
-                } else {
-                    left
-                };
-                (x, main.bottom - height)
-            }
+            Place::Beside(main) => match self.dock(main).0 {
+                Dock::Above => (main.right - width, main.top - height),
+                Dock::Below => (main.right - width, main.bottom),
+                dock => {
+                    let x = if matches!(dock, Dock::Left) {
+                        main.left - width
+                    } else {
+                        main.right
+                    };
+                    let y = if area.top > self.screen.top {
+                        main.top
+                    } else {
+                        main.bottom - height
+                    };
+                    (x, y)
+                }
+            },
             Place::Centre => ((area.left + right) / 2, (area.top + bottom) / 2),
             Place::Current => (frame.left, frame.top),
         };
@@ -407,6 +449,40 @@ mod tests {
         let area = Area { scale: 2.5, ..area };
         let narrow = Place::Beside(rect(935, 25, 960, 950));
         assert_eq!(area.limits(narrow, (16, 39)), (357., 364.));
+        let translated = Place::Beside(rect(740, 25, 1155, 950));
+        assert_eq!(area.limits(translated, (16, 39)), (279., 364.));
+        let side = rect(0, 0, 714, 949);
+        assert_eq!(
+            area.origin(translated, side, false),
+            PhysicalPosition::new(26, 26)
+        );
+    }
+
+    #[test]
+    fn portrait_monitor_uses_the_free_space_above_or_below_the_panel() {
+        let mut area = Area {
+            screen: rect(0, 0, 1080, 1920),
+            work: rect(0, 0, 1080, 1870),
+            scale: 1.5,
+        };
+        let above = Place::Beside(rect(489, 1046, 576, 809));
+        assert_eq!(area.limits(above, (16, 39)), (689., 661.));
+        let detail = rect(0, 0, 1050, 954);
+        assert_eq!(
+            area.origin(above, detail, false),
+            PhysicalPosition::new(15, 92)
+        );
+        assert!(above.touches(rect(15, 92, 1050, 954)));
+        assert!(!above.touches(rect(15, 92, 350, 954)));
+
+        area.work = rect(0, 50, 1080, 1870);
+        let below = Place::Beside(rect(489, 65, 576, 809));
+        assert_eq!(area.limits(below, (16, 39)), (689., 661.));
+        assert_eq!(
+            area.origin(below, detail, false),
+            PhysicalPosition::new(15, 874)
+        );
+        assert!(below.touches(rect(15, 874, 1050, 954)));
     }
 
     #[test]

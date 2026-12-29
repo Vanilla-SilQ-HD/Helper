@@ -737,6 +737,33 @@ fn controls_stay_reachable_across_scale_changes_without_writes() {
 }
 
 #[test]
+fn a_wide_translated_panel_leaves_a_scrollable_side_window() {
+    slint::platform::set_platform(Box::new(Memory)).unwrap();
+    let compiled = compile(&root(), &["PreviewTufPower"]);
+    let page = compiled
+        .component("PreviewTufPower")
+        .unwrap()
+        .create()
+        .unwrap();
+    set_screen(&page, 2.5, 279., 364.);
+    let desk = Desk::show(page, true);
+    desk.picture();
+    desk.input(&Input::Wait(500));
+    desk.send(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(15., 25.),
+        delta_x: -800.,
+        delta_y: 0.,
+    });
+    desk.input(&Input::Wait(500));
+    desk.input(&Input::Wheel((15., 25.), -40.));
+    desk.input(&Input::Wait(500));
+    let mode = desk.bounds(AccessibleRole::Combobox, "Windows power mode");
+    assert!(mode.min_x() >= 0. && mode.max_x() <= 280., "{mode:?}");
+    assert!(mode.min_y() >= 0. && mode.max_y() <= 365., "{mode:?}");
+    assert!(desk.calls.borrow().is_empty());
+}
+
+#[test]
 fn long_profile_names_keep_their_original_mode_index() {
     slint::platform::set_platform(Box::new(Memory)).unwrap();
     let compiled = compile(&root(), &["PreviewTufPanel"]);

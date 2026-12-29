@@ -1192,7 +1192,8 @@ export component ModernWindow inherits ModernFrame {
     min-height: min(App.work-height, 560px);
     max-height: App.work-height;
     page-width: max(340px, root.width > 0px ? root.width : root.preferred-width);
-    page-height: max(root.height, body.min-height);
+    // 窄窗口用换行后的完整高度，避免滚到底时仍有一行在视口外。
+    page-height: max(root.height, root.compact ? body.preferred-height : body.min-height);
     property <bool> compact: root.page-width < 680px;
     property <bool> mode-above: root.page-width < 480px && App.status.mode > 2;
     property <length> sheet-width: root.compact ? root.page-width - 28px : (root.page-width - 38px) / 2;

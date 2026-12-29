@@ -856,14 +856,24 @@ fn a_temperature_update_repaints_only_the_top_of_the_panel() {
     let mut buffer = vec![slint::Rgb8Pixel::default(); (width * height) as usize];
     let mut gauges =
         Struct::try_from(desk.page.get_global_property("App", "gauges").unwrap()).unwrap();
-    for temp in [64, 65, 66] {
+    for temp in [64, 65, 66, 67, 68] {
         gauges.set_field("cpu-temp".into(), Value::Number(f64::from(temp)));
+        if temp >= 67 {
+            gauges.set_field(
+                "power-flow".into(),
+                Value::String(format!("Discharging: {temp}.0W").into()),
+            );
+            gauges.set_field(
+                "cpu-fan".into(),
+                Value::String(format!("{temp}00RPM").into()),
+            );
+        }
         desk.page
             .set_global_property("App", "gauges", gauges.clone().into())
             .unwrap();
         desk.input(&Input::Wait(500));
         let region = canvas.renderer.render(&mut buffer, width as usize);
-        if temp == 66 {
+        if temp >= 66 {
             let end = region.bounding_box_origin().y + region.bounding_box_size().height as i32;
             assert!(end > 0 && end < height as i32 / 2, "redrew down to {end}");
         }
@@ -923,6 +933,30 @@ fn long_readings_reflow_when_a_scrolled_window_moves_to_a_larger_screen() {
     assert!(model.height() > bios.height() && graphics.height() > bios.height());
     assert!(graphics.max_y() < desk.bounds(Button, "Undo").min_y());
     assert!(desk.calls.borrow().is_empty());
+}
+
+#[test]
+fn fan_speed_uses_its_own_line_and_hit_area_below_the_temperature() {
+    use AccessibleRole::Text;
+    slint::platform::set_platform(Box::new(Memory)).unwrap();
+    let compiled = compile(&root(), &["PreviewTufPanel"]);
+    let panel = compiled.component("PreviewTufPanel").unwrap();
+    for scale in [1., 1.25, 1.5, 1.75, 2., 2.25, 2.5, 3., 4.] {
+        let page = panel.create().unwrap();
+        set_screen(&page, scale, 1200., 320.);
+        let desk = Desk::show(page, true);
+        for (temp, rpm) in [("62°C", "2900RPM"), ("59°C", "0RPM")] {
+            let temperature = desk.bounds(Text, temp);
+            let speed = desk.bounds(Text, rpm);
+            assert!(
+                temperature.max_y() <= speed.min_y(),
+                "{scale}: {temperature:?} {speed:?}"
+            );
+            let point = speed.center();
+            desk.click(&[(point.x, point.y)], true);
+            assert_eq!(desk.calls.take(), ["fan-rpm 0 0"]);
+        }
+    }
 }
 
 #[test]

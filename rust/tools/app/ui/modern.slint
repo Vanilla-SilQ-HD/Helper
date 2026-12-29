@@ -623,9 +623,13 @@ component Gauge inherits Rectangle {
         stroke: 2px;
         ground: Tone.ground;
     }
-    T { x: 12px; y: 9px; text: root.name; font-size: 12px; color: Tone.quiet; }
-    T { x: 12px; y: 24px; text: root.temp < 0 ? "–" : Words.temp(root.temp); font-size: 20px; font-weight: 600; color: root.tint; }
-    speed := T { x: 12px; y: 49px; text: root.rpm; font-size: 12px; }
+    heading := T { x: 12px; y: 9px; text: root.name; font-size: 12px; color: Tone.quiet; }
+    temperature := T {
+        x: 12px; y: max(24px, heading.y + heading.height);
+        text: root.temp < 0 ? "–" : Words.temp(root.temp);
+        font-size: 20px; font-weight: 600; color: root.tint;
+    }
+    speed := T { x: 12px; y: max(49px, temperature.y + temperature.height); text: root.rpm; font-size: 12px; }
     focus := FocusScope {
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == " ") { root.clicked(); return accept; }

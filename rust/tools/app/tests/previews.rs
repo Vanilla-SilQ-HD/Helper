@@ -888,6 +888,27 @@ fn long_readings_reflow_when_a_scrolled_window_moves_to_a_larger_screen() {
 }
 
 #[test]
+fn fan_axes_leave_room_for_the_first_temperature_label() {
+    use AccessibleRole::Text;
+    slint::platform::set_platform(Box::new(Memory)).unwrap();
+    let cases = [("PreviewTufFans", "20"), ("PreviewStopFans", "68")];
+    let compiled = compile(&root(), &cases.map(|(name, _)| name));
+    for (name, first_tick) in cases {
+        for (scale, width) in [(1., 675.), (1.25, 480.), (2.5, 675.)] {
+            let page = compiled.component(name).unwrap().create().unwrap();
+            set_screen(&page, scale, width, 1400.);
+            let desk = Desk::show(page, true);
+            let rpm = desk.bounds(Text, "OFF");
+            let temperature = desk.bounds(Text, first_tick);
+            assert!(
+                rpm.max_y() <= temperature.min_y(),
+                "{name} {scale}: {rpm:?} {temperature:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn dragging_a_fan_point_after_scrolling_uses_plot_coordinates() {
     slint::platform::set_platform(Box::new(Memory)).unwrap();
     let names = ["PreviewFans", "PreviewTufPower"];

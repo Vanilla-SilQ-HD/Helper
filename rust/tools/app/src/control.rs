@@ -2151,6 +2151,7 @@ pub(crate) mod tests {
     #[test]
     fn undo_restores_every_power_limit_that_was_pushed() {
         let memory = Memory {
+            mode: Some(0),
             custom: Some(BTreeMap::new()),
             ..Memory::default()
         };
@@ -2216,6 +2217,7 @@ pub(crate) mod tests {
     #[test]
     fn the_stored_value_written_again_leaves_the_earlier_undo() {
         let memory = Memory {
+            mode: Some(0),
             custom: Some(BTreeMap::new()),
             charge_limit: Some(80),
             key_level: [Some(1); 2],

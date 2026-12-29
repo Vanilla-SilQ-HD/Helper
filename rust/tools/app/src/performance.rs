@@ -943,6 +943,7 @@ mod tests {
     #[test]
     fn every_write_takes_the_settings_stored_when_its_turn_comes() {
         let memory = Memory {
+            mode: Some(0),
             custom: Some(BTreeMap::new()),
             ..Memory::default()
         };
@@ -1048,6 +1049,7 @@ mod tests {
     #[test]
     fn an_xg_mobile_curve_counts_until_the_window_opened_without_one() {
         let memory = Memory {
+            mode: Some(0),
             custom: Some(BTreeMap::new()),
             ..Memory::default()
         };

@@ -1,103 +1,45 @@
-# GHelper_Rust
+# Helper for Windows x64
 
-![GHelper_Rust: the panel that opens from the tray, and the fan window](docs/images/hero.png)
+[User guide](../.github/README.md) · [Русский](../.github/README.ru.md) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/Vanilla-SilQ-HD/Helper/releases)
 
-A Rust port of [G-Helper](https://github.com/seerge/g-helper) for ASUS laptops. It is one
-executable, needs no .NET runtime and follows the logic of G-Helper 0.295 (commit `ddece35f5cb3`). It is not an official ASUS
-product or an official version of G-Helper. [简体中文](README.zh-CN.md)
+The active Windows application lives here. The top-level `app/` directory contains the original C# source used for compatibility checks, translations and shared resources.
 
-> [!WARNING]
-> Only one laptop has been tested: ROG Zephyrus G14 GA401QM, BIOS `GA401QM.416`, Windows 11.
-> Everything for other models and devices is ported from G-Helper's source and untested.
-> This program writes to the firmware. Use it at your own risk.
+## Build and test
 
-## Resource use
-
-![CPU, RAM and disk use compared with G-Helper](docs/images/footprint.svg)
-
-| Only the tray icon | Rust port | G-Helper |
-| --- | ---: | ---: |
-| CPU time in 60 seconds, soon after start | 16 ms | 422 ms |
-| RAM, working set, soon after start | 26.0 MB | 113.3 MB |
-| RAM, working set, later | 4.3 MB | 16.8 MB |
-| RAM, private memory, soon after start | 7.3 MB | 37.2 MB |
-| RAM, private memory, later | 12.6 MB | 35.3 MB |
-| Disk, program | 21.9 MB | 5.9 MB |
-| Disk, .NET 10 Desktop Runtime | not needed | 170.8 MB, shared with other apps |
-
-CPU and RAM were measured on the GA401QM. The port is measured again for each release, with the NVIDIA
-GPU on. "Soon after start" begins 20 seconds after it, and "later" is 15 seconds after the window was
-opened and closed. Every number is the higher of two readings. G-Helper 0.291 was measured on two days,
-once each: less than a minute after start, and after it had been running for some time. That time it used
-no measurable CPU time in 20 seconds, so there is hardly a difference in CPU time once both are idle.
-Both programs return memory to Windows when a window is closed, so the working set says little. Private
-memory is the better number to compare.
-
-Showing GPU power, in the overlay or under All readings, loads NVIDIA's NVML, which adds about 12 MB
-until the port restarts. Disk sizes are for G-Helper 0.295 and .NET 10.0.16.
-
-## The new interface
-
-| Fans and power | Settings |
-| --- | --- |
-| ![Fan curve, power limits, GPU clocks and undervolt](docs/images/fans.png) | ![Automation and key bindings](docs/images/settings.png) |
-
-## What it does
-
-- Performance modes, including custom ones, with fan curves, power limits, CPU boost, Windows
-  power mode, GPU clocks and power per mode
-- GPU modes: Eco, Standard, Optimized and Ultimate
-- Refresh rate, visual modes, charge limit, keyboard lighting, key bindings and a game overlay
-- Untested: colors for single keys, ScreenPad, OLED dimming, arrow lock, touchscreen, number pad
-  and other settings that only some models have
-- CPU temperature limit and undervolting, if you install the [PawnIO](https://pawnio.eu/) driver
-- Untested: ASUS mice, keyboards and headsets, AniMe Matrix, Slash, ROG Ally and XG Mobile
-
-There are two interfaces, and you can switch at any time. The classic one looks like G-Helper.
-The new one opens from the tray and keeps a list of changes that you can undo. As in G-Helper,
-the firmware's answers decide which features are shown, and a change takes effect at once.
-
-The [list of differences](docs/differences.md) covers what is missing, what behaves differently
-and what has been tested. Changes in each version are in the [changelog](CHANGELOG.md). Each release
-since 0.295.3 comes with its test results in `TEST-RESULTS.txt`.
-
-## Download
-
-Download `GHelper_Rust.exe` from the
-[releases](https://github.com/medking82/g-helper/releases) and run it. There is nothing to
-install. Keep it in any folder; its settings are in `%APPDATA%\asus-laptop-control`, or in a file
-named `asus-laptop-control.json` next to the program if you put one there. On the first start it
-takes over your G-Helper settings. It is not signed, so Windows may warn you the first time.
-
-When a new version is out, the program asks whether to download it, and then replaces its own file
-and restarts. To turn the check off, quit the program and set
-`"skip_updates": true` in `settings.json`.
-
-## Before you start
-
-- Quit G-Helper first. The port does not write anything while `GHelper.exe` is running.
-- You need the ASUS System Control Interface driver. Without it the port only reads.
-- GPU clocks and the frame rate in the overlay need administrator rights. As in G-Helper, the
-  program restarts itself with them after you change such a setting, if you agree.
-- The port reads an existing G-Helper configuration for values you have not set yet.
-
-## Build
-
-Install Rust with [rustup](https://rustup.rs/) and the Visual Studio C++ build tools, then run in
-this directory:
+Use Rust via [rustup](https://rustup.rs/), the Visual Studio C++ build tools and the Windows SDK. The toolchain and components are pinned in [rust-toolchain.toml](rust-toolchain.toml). From this directory in PowerShell 7, run
 
 ```powershell
-cargo build --release --locked -p asus-laptop-control
+$env:RUSTFLAGS = '-C target-feature=+crt-static'
+cargo build --locked --release -p asus-laptop-control --bin Helper
+./tools/package.ps1
 ```
 
-The program is `target\release\asus-laptop-control.exe`, and you can run it from there. To install or update it in Program Files,
-run this as administrator:
+The Windows executable is `target/release/Helper.exe`. The packaging script verifies its Windows metadata and creates `Helper.exe`, `Helper-Windows-x64.zip` and `SHA256SUMS.txt` under `target/dist`. A portable copy can run from a writable folder. For an optional machine-wide installation, close existing copies first and run `./tools/app/install.ps1 -Source ./target/release/Helper.exe` as administrator. Use `-WhatIf` to preview it.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\app\install.ps1 -Source target\release\asus-laptop-control.exe
+Run the checks from the same directory on Windows or Linux.
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+python3 tools/app/lang/generate.py --check ..
 ```
 
-The tests also run on Linux: `cargo test --workspace`.
+Windows covers native window placement, integration logic and replacement of a temporary executable. Linux also runs the headless Slint preview suite. See [layout checks](docs/high-dpi.md) and [hardware differences](docs/differences.md). Passing tests do not establish device support on every ASUS model.
+
+## Settings and migration
+
+The app prefers `Helper.json` next to the executable, then `asus-laptop-control.json`, then `%APPDATA%\asus-laptop-control\settings.json`. Keep your portable configuration alongside Helper when moving to a new folder. The original G-Helper configuration can supply defaults for missing settings. The existing Rust startup task names and single-instance event remain compatible with older installations.
+
+A previously installed `GHelper_Rust.exe` still checks the upstream repository. Switch to Helper manually once. The new app checks for stable releases when the panel opens, at most once per 12 hours while running. After confirmation it checks the exact asset URL, size and GitHub SHA-256 digest, replaces its executable and restarts. A declined version is remembered. Set `"skip_updates": true` in the active settings file while the app is closed to turn off checks.
+
+## Releases
+
+[GitHub Actions](../.github/workflows/build.yml) runs tests on Windows and Linux and builds a Windows artifact on pushes to `ghelper-rust`, pull requests and manual runs. These builds do not publish releases.
+
+For a stable release, update the version in `Cargo.toml`, refresh `Cargo.lock`, review the changelog and dependency notices, and verify a successful build. Push a tag named `vMAJOR.MINOR.PATCH` matching the package version on the tested commit. A matching tag push in `Vanilla-SilQ-HD/Helper` publishes after both test jobs and the Windows packaging job pass. The release job compares the uploaded files with their GitHub digests before marking the draft as latest. Inspect a failed draft before retrying.
+
+Only the standalone `Helper.exe` asset is used by the updater. Keep this name unchanged. SHA-256 verifies the downloaded bytes against the release metadata. The executable has no Authenticode signature.
 
 ## Layout
 
@@ -110,10 +52,7 @@ The tests also run on Linux: `cargo test --workspace`.
 | `tools/app` | The Windows program and its two interfaces, made with [Slint](https://slint.dev/) |
 | `tools/probe` | Command-line tool that only reads and prints JSON |
 
-The port follows G-Helper commit `ddece35f5cb3`. `python3 tools/codegen/compare_source.py <G-Helper folder>`
-checks that every setting, model name, text and number in its source is also here;
-[`skipped.tsv`](tools/codegen/skipped.tsv) lists the exceptions and the reasons, in Chinese.
 
-## License
+## Credits
 
-GPL-3.0, like G-Helper. See [NOTICE](NOTICE) for the parts taken from other projects.
+Helper is based on [medking82/g-helper](https://github.com/medking82/g-helper) at `rust-v0.295.4`, a Rust port of [seerge/g-helper](https://github.com/seerge/g-helper) at `ddece35f5cb3`. The port’s source comparison tool is in [tools/codegen](tools/codegen). See [LICENSE](LICENSE), [NOTICE](NOTICE) and [dependency notices](THIRD-PARTY-LICENSES.txt).

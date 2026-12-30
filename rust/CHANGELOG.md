@@ -1,5 +1,14 @@
 # Changelog
 
+## Helper 0.295.5
+
+- Fit the tray panel and attached windows to the monitor work area. Wrap long labels, keep dialogs reachable and preserve detached window positions.
+- Rename the Windows binary, tray and translated controls to Helper. Reuse existing profiles and support a portable `Helper.json`.
+- Check stable releases in Vanilla-SilQ-HD/Helper. Verify the exact executable, size and SHA-256 digest before installation.
+- Build and test on GitHub Actions, with Windows x64 packages and automatic publishing for version tags.
+
+The versions below document the original Rust port by medking82.
+
 ## 0.295.4 (2026-12-23)
 
 Fixed:

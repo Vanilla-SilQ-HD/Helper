@@ -1,10 +1,17 @@
-GHelper_Rust
+Helper
 
-This is an independent Rust port of G-Helper. It is not an official ASUS product
+Helper is maintained at https://github.com/Vanilla-SilQ-HD/Helper.
+It is a fork of the Rust port of G-Helper. It is not an official ASUS product
 and not an official version of G-Helper. "ASUS" and "ROG" are trademarks of
 ASUSTeK Computer Inc.
 
 Parts taken from other projects:
+
+- GHelper_Rust by medking82, https://github.com/medking82/g-helper, GPL-3.0
+  Based on rust-v0.295.4. The Rust implementation, interfaces, device support
+  and dependency notices originate from that project. Helper adds monitor-aware
+  layout, compatibility tests, branding, packaging and a separate update feed.
+  See THIRD-PARTY-LICENSES.txt for dependency notices.
 
 - G-Helper, https://github.com/seerge/g-helper, GPL-3.0
   Hardware protocols, model rules, behaviour, interface layout, translations and

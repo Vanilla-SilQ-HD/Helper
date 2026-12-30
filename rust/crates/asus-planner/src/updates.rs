@@ -361,47 +361,88 @@ pub fn smbios_serial(table: &[u8]) -> Option<String> {
     None
 }
 
-/// 本程序在 GitHub 上的新版本。
+pub const HELPER_REPOSITORY: &str = "Vanilla-SilQ-HD/Helper";
+const HELPER_ASSET: &str = "Helper.exe";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
     pub version: String,
-    /// 可执行文件的 HTTPS 地址，分成主机和路径。
-    pub host: String,
-    pub path: String,
     pub size: u64,
+    pub sha256: [u8; 32],
 }
 
-/// `CheckForUpdatesAsync`：最新发布比当前版本新时返回它。标签是 `rust-v` 加版本号。
+impl Release {
+    pub fn path(&self) -> String {
+        format!(
+            "/{HELPER_REPOSITORY}/releases/download/v{}/{HELPER_ASSET}",
+            self.version
+        )
+    }
+}
+
+// Helper publishes vMAJOR.MINOR.PATCH. Driver versions use a different format.
+fn helper_version(version: &str) -> Result<[u32; 3], String> {
+    let invalid = || format!("invalid Helper version: {version}");
+    let mut parts = version.split('.');
+    let mut numbers = [0; 3];
+    for number in &mut numbers {
+        let part = parts.next().ok_or_else(invalid)?;
+        *number = part.parse().map_err(|_| invalid())?;
+        if number.to_string() != part {
+            return Err(invalid());
+        }
+    }
+    if parts.next().is_some() {
+        return Err(invalid());
+    }
+    Ok(numbers)
+}
+
 pub fn newer_release(json: &str, current: &str) -> Result<Option<Release>, String> {
     let latest: serde_json::Value =
         serde_json::from_str(json).map_err(|error| error.to_string())?;
-    let tag = latest["tag_name"].as_str().unwrap_or_default();
-    let version = tag
-        .strip_prefix("rust-v")
-        .filter(|version| parse_version(version).is_some())
-        .ok_or_else(|| format!("unexpected tag {tag:?}"))?;
-    if parse_version(version) <= parse_version(current) {
+    if latest["draft"] != false || latest["prerelease"] != false {
         return Ok(None);
     }
-    let assets = latest["assets"].as_array().map_or(&[][..], Vec::as_slice);
-    let (address, size) = assets
+    let version = latest["tag_name"]
+        .as_str()
+        .and_then(|tag| tag.strip_prefix('v'))
+        .ok_or("missing Helper version tag")?;
+    if helper_version(version)? <= helper_version(current)? {
+        return Ok(None);
+    }
+    let mut assets = latest["assets"]
+        .as_array()
+        .ok_or("missing release assets")?
         .iter()
-        .find_map(|asset| {
-            let address = asset["browser_download_url"].as_str()?;
-            let program = address.ends_with(".exe");
-            program.then_some((address, asset["size"].as_u64()?))
-        })
-        .ok_or_else(|| format!("{version} has no executable"))?;
-    let (host, path) = address
-        .strip_prefix("https://")
-        .and_then(|address| address.split_once('/'))
-        .ok_or_else(|| format!("unexpected address {address}"))?;
-    Ok(Some(Release {
+        .filter(|asset| asset["name"] == HELPER_ASSET);
+    let asset = assets.next().ok_or("missing Helper.exe")?;
+    if assets.next().is_some() || asset["state"] != "uploaded" {
+        return Err("expected one uploaded Helper.exe".into());
+    }
+    let size = asset["size"]
+        .as_u64()
+        .filter(|n| *n > 0)
+        .ok_or("invalid asset size")?;
+    let hex = asset["digest"]
+        .as_str()
+        .and_then(|digest| digest.strip_prefix("sha256:"))
+        .filter(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+        .ok_or("missing or invalid SHA-256 digest")?;
+    let mut sha256 = [0; 32];
+    for (i, byte) in sha256.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).map_err(|e| e.to_string())?;
+    }
+    let release = Release {
         version: version.into(),
-        host: host.into(),
-        path: format!("/{path}"),
         size,
-    }))
+        sha256,
+    };
+    // Never use an arbitrary URL from release metadata as a download target.
+    if asset["browser_download_url"] != format!("https://github.com{}", release.path()) {
+        return Err("unexpected Helper download URL".into());
+    }
+    Ok(Some(release))
 }
 
 #[cfg(test)]
@@ -570,28 +611,87 @@ mod tests {
         assert_eq!(smbios_serial(&[]), None);
     }
 
+    fn release_json() -> serde_json::Value {
+        serde_json::json!({
+            "tag_name": "v0.296.10",
+            "draft": false, "prerelease": false,
+            "assets": [
+                {"name":"GHelper.exe", "browser_download_url":"https://example.org/GHelper.exe"},
+                {"name":"Helper.exe", "state":"uploaded", "size":9,
+                 "digest":format!("sha256:{}", "ab".repeat(32)),
+                 "browser_download_url":"https://github.com/Vanilla-SilQ-HD/Helper/releases/download/v0.296.10/Helper.exe"},
+                {"name":"Helper-windows-x64.zip"}
+            ]
+        })
+    }
+
     #[test]
-    fn finds_a_newer_release() {
-        let json = r#"{"tag_name":"rust-v0.10.0","assets":[
-            {"name":"LICENSE.txt","size":1,"browser_download_url":"https://github.com/a/LICENSE.txt"},
-            {"name":"GHelper_Rust.exe","size":9,"browser_download_url":"https://github.com/a/b.exe"}]}"#;
-        let release = newer_release(json, "0.9.1").unwrap().unwrap();
-        assert_eq!((release.version.as_str(), release.size), ("0.10.0", 9));
+    fn offers_only_a_newer_stable_helper_executable() {
+        let json = release_json().to_string();
+        let release = newer_release(&json, "0.296.9").unwrap().unwrap();
+        assert_eq!(release.version, "0.296.10");
+        assert_eq!(release.size, 9);
+        assert_eq!(release.sha256, [0xab; 32]);
         assert_eq!(
-            (release.host.as_str(), release.path.as_str()),
-            ("github.com", "/a/b.exe")
+            release.path(),
+            "/Vanilla-SilQ-HD/Helper/releases/download/v0.296.10/Helper.exe"
         );
-        assert_eq!(newer_release(json, "0.10.0"), Ok(None));
-        assert_eq!(newer_release(json, "0.11.0"), Ok(None));
-        // 版本号从 0.3.0 改为跟随 G-Helper 的 0.295。
-        let followed = json.replace("0.10.0", "0.295");
-        assert!(newer_release(&followed, "0.3.0").unwrap().is_some());
-        assert_eq!(newer_release(&followed, "0.295.0"), Ok(None));
-        let fixed = json.replace("0.10.0", "0.295.1");
-        assert!(newer_release(&fixed, "0.295.0").unwrap().is_some());
-        assert!(newer_release(&followed, "0.295.1").unwrap().is_none());
-        assert!(newer_release(&json.replace("rust-v", "v"), "0.9.1").is_err());
-        assert!(newer_release(&json.replace(".exe", ".zip"), "0.9.1").is_err());
-        assert!(newer_release(&json.replace("https:", "http:"), "0.9.1").is_err());
+        for current in ["0.296.10", "0.296.11", "1.0.0"] {
+            assert_eq!(newer_release(&json, current), Ok(None));
+        }
+        for field in ["draft", "prerelease"] {
+            let mut data = release_json();
+            data[field] = true.into();
+            assert_eq!(newer_release(&data.to_string(), "0.295.5"), Ok(None));
+        }
+    }
+
+    #[test]
+    fn rejects_other_channels_and_ambiguous_assets() {
+        let check = |data: &serde_json::Value| {
+            assert!(
+                newer_release(&data.to_string(), "0.295.5").is_err(),
+                "{data}"
+            );
+        };
+        for tag in [
+            "rust-v0.296.10",
+            "v0.296",
+            "v0.296.10-rc",
+            "v0.296.010",
+            "v0.296.10/../test",
+        ] {
+            let mut data = release_json();
+            data["tag_name"] = tag.into();
+            check(&data);
+        }
+        for (field, value) in [
+            ("name", "Helper-test.exe"),
+            ("state", "open"),
+            ("digest", "sha256:0123"),
+            (
+                "browser_download_url",
+                "https://github.com/medking82/g-helper/releases/download/v0.296.10/Helper.exe",
+            ),
+            (
+                "browser_download_url",
+                "https://github.com/Vanilla-SilQ-HD/Helper/releases/download/v0.296.11/Helper.exe",
+            ),
+            (
+                "browser_download_url",
+                "http://github.com/Vanilla-SilQ-HD/Helper/releases/download/v0.296.10/Helper.exe",
+            ),
+        ] {
+            let mut data = release_json();
+            data["assets"][1][field] = value.into();
+            check(&data);
+        }
+        let mut data = release_json();
+        data["assets"][1]["size"] = 0.into();
+        check(&data);
+        let mut data = release_json();
+        let assets = data["assets"].as_array_mut().unwrap();
+        assets.push(assets[1].clone());
+        check(&data);
     }
 }

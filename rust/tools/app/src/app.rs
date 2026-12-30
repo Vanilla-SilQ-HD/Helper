@@ -1478,7 +1478,7 @@ impl Core {
         if self.release.is_some() {
             self.install_release();
         } else {
-            open_path(self_update::RELEASES);
+            open_path(&self_update::releases());
         }
     }
 
@@ -1498,7 +1498,7 @@ impl Core {
                     Ok(Outcome::Declined) => core.push(),
                     Err(error) => {
                         journal::write(&format!("update: {error}"));
-                        open_path(self_update::RELEASES);
+                        open_path(&self_update::releases());
                         core.push();
                     }
                 }
@@ -2335,7 +2335,7 @@ impl Core {
                 battery.map_or(0, |battery| battery.rate_mw),
             )
         });
-        let tip = tip.unwrap_or_else(|| String::from("GHelper_Rust"));
+        let tip = tip.unwrap_or_else(|| String::from("Helper"));
         self.tray.set_summary(tip.into());
     }
 

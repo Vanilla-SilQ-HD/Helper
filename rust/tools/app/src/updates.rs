@@ -90,7 +90,11 @@ fn get(path: &str) -> Result<String, String> {
 
 /// 用 HTTPS 取回一个文件。
 pub fn download(server: &str, path: &str) -> Result<Vec<u8>, String> {
-    let agent = wide("asus-laptop-control");
+    download_optional(server, path)?.ok_or_else(|| format!("{server}: HTTP 404"))
+}
+
+pub fn download_optional(server: &str, path: &str) -> Result<Option<Vec<u8>>, String> {
+    let agent = wide(concat!("Helper/", env!("CARGO_PKG_VERSION")));
     let (host, path, verb) = (wide(server), wide(path), wide("GET"));
     unsafe {
         let proxy = WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY;
@@ -126,6 +130,9 @@ pub fn download(server: &str, path: &str) -> Result<Vec<u8>, String> {
             &mut size,
             null_mut(),
         ))?;
+        if status == 404 {
+            return Ok(None);
+        }
         if status != 200 {
             return Err(format!("{server}: HTTP {status}"));
         }
@@ -147,7 +154,7 @@ pub fn download(server: &str, path: &str) -> Result<Vec<u8>, String> {
                 return Err(format!("{server}: response too large"));
             }
         }
-        Ok(body)
+        Ok(Some(body))
     }
 }
 

@@ -217,6 +217,7 @@ fn query_rows(query: &str, property: &str) -> Option<Vec<Option<u32>>> {
             &IID_IWBEM_LOCATOR,
             &mut locator,
         ) < 0
+            || locator.is_null()
         {
             return None;
         }
@@ -258,6 +259,7 @@ unsafe fn query_with_locator(
             &mut services,
         )
     } < 0
+        || services.is_null()
     {
         return None;
     }
@@ -308,6 +310,7 @@ unsafe fn query_with_services(
             &mut enumerator,
         )
     } < 0
+        || enumerator.is_null()
     {
         return None;
     }
@@ -338,6 +341,9 @@ unsafe fn collect_rows(enumerator: *mut c_void, property: &str) -> Option<Vec<Op
         }
         if returned == 0 {
             break;
+        }
+        if object.is_null() {
+            return None;
         }
         let get: Get = unsafe { method(object, 4) };
         let mut value = RawVariant {

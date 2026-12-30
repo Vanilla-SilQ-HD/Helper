@@ -238,6 +238,9 @@ fn active_scheme() -> Result<GUID, String> {
             "PowerGetActiveScheme",
             PowerGetActiveScheme(null_mut(), &mut scheme),
         )?;
+        if scheme.is_null() {
+            return Err("PowerGetActiveScheme returned no scheme".into());
+        }
         let value = *scheme;
         LocalFree(scheme.cast());
         Ok(value)

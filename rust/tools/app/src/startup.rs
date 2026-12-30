@@ -151,6 +151,7 @@ fn file_version(path: &Path) -> Option<u64> {
         let (mut info, mut length) = (null_mut(), 0);
         let root = [u16::from(b'\\'), 0];
         if VerQueryValueW(data.as_ptr().cast(), root.as_ptr(), &mut info, &mut length) == 0
+            || info.is_null()
             || (length as usize) < size_of::<VS_FIXEDFILEINFO>()
         {
             return None;

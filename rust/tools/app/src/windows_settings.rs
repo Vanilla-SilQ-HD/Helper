@@ -14,7 +14,7 @@ use asus_planner::display::native::{
     is_external_display_connected,
 };
 use std::mem::size_of;
-use std::ptr::{null, null_mut};
+use std::ptr::{NonNull, null, null_mut};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::Duration;
 use windows_sys::Win32::Devices::Display::{
@@ -238,11 +238,9 @@ fn active_scheme() -> Result<GUID, String> {
             "PowerGetActiveScheme",
             PowerGetActiveScheme(null_mut(), &mut scheme),
         )?;
-        if scheme.is_null() {
-            return Err("PowerGetActiveScheme returned no scheme".into());
-        }
-        let value = *scheme;
-        LocalFree(scheme.cast());
+        let scheme = NonNull::new(scheme).ok_or("PowerGetActiveScheme returned no scheme")?;
+        let value = scheme.read();
+        LocalFree(scheme.as_ptr().cast());
         Ok(value)
     }
 }

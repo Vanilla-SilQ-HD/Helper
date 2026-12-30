@@ -7,7 +7,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::Command;
-use std::ptr::null_mut;
+use std::ptr::{NonNull, null_mut};
 use windows_sys::Win32::Storage::FileSystem::{
     GetFileVersionInfoSizeW, GetFileVersionInfoW, VS_FIXEDFILEINFO, VerQueryValueW,
 };
@@ -151,12 +151,13 @@ fn file_version(path: &Path) -> Option<u64> {
         let (mut info, mut length) = (null_mut(), 0);
         let root = [u16::from(b'\\'), 0];
         if VerQueryValueW(data.as_ptr().cast(), root.as_ptr(), &mut info, &mut length) == 0
-            || info.is_null()
             || (length as usize) < size_of::<VS_FIXEDFILEINFO>()
         {
             return None;
         }
-        let info = info.cast::<VS_FIXEDFILEINFO>().read_unaligned();
+        let info = NonNull::new(info)?
+            .cast::<VS_FIXEDFILEINFO>()
+            .read_unaligned();
         Some(u64::from(info.dwFileVersionMS) << 32 | u64::from(info.dwFileVersionLS))
     }
 }

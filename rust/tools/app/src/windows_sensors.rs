@@ -27,7 +27,7 @@ use asus_planner::telemetry::{
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::ffi::c_void;
-use std::ptr::{null, null_mut};
+use std::ptr::{NonNull, null, null_mut};
 use windows_sys::Win32::Foundation::{SysAllocString, SysFreeString};
 use windows_sys::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
@@ -176,16 +176,14 @@ unsafe extern "system" {
 
 type Vtbl = *const *const c_void;
 
-unsafe fn method<T: Copy>(object: *mut c_void, index: usize) -> T {
-    let vtable = unsafe { *(object as *const Vtbl) };
+unsafe fn method<T: Copy>(object: NonNull<c_void>, index: usize) -> T {
+    let vtable = unsafe { object.cast::<Vtbl>().read() };
     unsafe { std::mem::transmute_copy(&*vtable.add(index)) }
 }
 
-unsafe fn release(object: *mut c_void) {
-    if !object.is_null() {
-        let release: unsafe extern "system" fn(*mut c_void) -> u32 = unsafe { method(object, 2) };
-        unsafe { release(object) };
-    }
+unsafe fn release(object: NonNull<c_void>) {
+    let release: unsafe extern "system" fn(*mut c_void) -> u32 = unsafe { method(object, 2) };
+    unsafe { release(object.as_ptr()) };
 }
 
 struct Bstr(*const u16);
@@ -217,10 +215,10 @@ fn query_rows(query: &str, property: &str) -> Option<Vec<Option<u32>>> {
             &IID_IWBEM_LOCATOR,
             &mut locator,
         ) < 0
-            || locator.is_null()
         {
             return None;
         }
+        let locator = NonNull::new(locator)?;
         let rows = query_with_locator(locator, query, property);
         release(locator);
         rows
@@ -228,7 +226,7 @@ fn query_rows(query: &str, property: &str) -> Option<Vec<Option<u32>>> {
 }
 
 unsafe fn query_with_locator(
-    locator: *mut c_void,
+    locator: NonNull<c_void>,
     query: &str,
     property: &str,
 ) -> Option<Vec<Option<u32>>> {
@@ -248,7 +246,7 @@ unsafe fn query_with_locator(
     let connect: ConnectServer = unsafe { method(locator, 3) };
     if unsafe {
         connect(
-            locator,
+            locator.as_ptr(),
             namespace.0,
             null(),
             null(),
@@ -259,23 +257,23 @@ unsafe fn query_with_locator(
             &mut services,
         )
     } < 0
-        || services.is_null()
     {
         return None;
     }
+    let services = NonNull::new(services)?;
     let rows = unsafe { query_with_services(services, query, property) };
     unsafe { release(services) };
     rows
 }
 
 unsafe fn query_with_services(
-    services: *mut c_void,
+    services: NonNull<c_void>,
     query: &str,
     property: &str,
 ) -> Option<Vec<Option<u32>>> {
     if unsafe {
         CoSetProxyBlanket(
-            services,
+            services.as_ptr(),
             RPC_C_AUTHN_WINNT,
             RPC_C_AUTHZ_NONE,
             null(),
@@ -302,7 +300,7 @@ unsafe fn query_with_services(
     let exec: ExecQuery = unsafe { method(services, 20) };
     if unsafe {
         exec(
-            services,
+            services.as_ptr(),
             language.0,
             query.0,
             WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
@@ -310,16 +308,16 @@ unsafe fn query_with_services(
             &mut enumerator,
         )
     } < 0
-        || enumerator.is_null()
     {
         return None;
     }
+    let enumerator = NonNull::new(enumerator)?;
     let rows = unsafe { collect_rows(enumerator, property) };
     unsafe { release(enumerator) };
     rows
 }
 
-unsafe fn collect_rows(enumerator: *mut c_void, property: &str) -> Option<Vec<Option<u32>>> {
+unsafe fn collect_rows(enumerator: NonNull<c_void>, property: &str) -> Option<Vec<Option<u32>>> {
     type Next = unsafe extern "system" fn(*mut c_void, i32, u32, *mut *mut c_void, *mut u32) -> i32;
     type Get = unsafe extern "system" fn(
         *mut c_void,
@@ -335,16 +333,22 @@ unsafe fn collect_rows(enumerator: *mut c_void, property: &str) -> Option<Vec<Op
     loop {
         let mut object: *mut c_void = null_mut();
         let mut returned = 0;
-        let status = unsafe { next(enumerator, WBEM_INFINITE, 1, &mut object, &mut returned) };
+        let status = unsafe {
+            next(
+                enumerator.as_ptr(),
+                WBEM_INFINITE,
+                1,
+                &mut object,
+                &mut returned,
+            )
+        };
         if status < 0 {
             return None;
         }
         if returned == 0 {
             break;
         }
-        if object.is_null() {
-            return None;
-        }
+        let object = NonNull::new(object)?;
         let get: Get = unsafe { method(object, 4) };
         let mut value = RawVariant {
             vt: 0,
@@ -353,7 +357,7 @@ unsafe fn collect_rows(enumerator: *mut c_void, property: &str) -> Option<Vec<Op
         };
         let status = unsafe {
             get(
-                object,
+                object.as_ptr(),
                 property.as_ptr(),
                 0,
                 &mut value,

@@ -32,7 +32,7 @@ export component Plot inherits Rectangle {
     out property <int> focused: -1;
     // 要显示数值的点，和 `labelTip` 一样。
     out property <int> tip: root.held >= 0 ? root.held : root.hovered >= 0 ? root.hovered : root.focused;
-    property <string> name: root.fan == 0 ? "CPU fan curve" : root.fan == 1 ? "GPU fan curve" : root.fan == 2 ? "Mid fan curve" : "XG Mobile fan curve";
+    property <string> name: root.fan == 0 ? @tr("CPU fan curve") : root.fan == 1 ? @tr("GPU fan curve") : root.fan == 2 ? @tr("Mid fan curve") : @tr("XG Mobile fan curve");
     // Home、End 要去的点。
     property <int> wanted: -1;
 

@@ -29,6 +29,10 @@ Windows covers native window placement, integration logic and replacement of a t
 
 ## Settings and migration
 
+Helper follows the Windows display language by default. Right-click the tray icon and choose **Language** to switch languages without restarting. Choose **System Default** to follow Windows again. The selection is saved in the active profile.
+
+Russian labels live in `tools/app/lang/russian.json`. Formatted native messages have an additional Russian literal in `t!` so Rust can check formatting at compile time. After changing these strings, run `python tools/app/lang/generate.py ..` from this directory. Use `--check` before `..` to verify the generated catalogs without rewriting them.
+
 The app prefers `Helper.json` next to the executable, then `asus-laptop-control.json`, then `%APPDATA%\asus-laptop-control\settings.json`. Keep your portable configuration alongside Helper when moving to a new folder. The original G-Helper configuration can supply defaults for missing settings. The existing Rust startup task names and single-instance event remain compatible with older installations.
 
 A previously installed `GHelper_Rust.exe` still checks the upstream repository. Switch to Helper manually once. The new app checks for stable releases when the panel opens, at most once per 12 hours while running. After confirmation it checks the exact asset URL, size and GitHub SHA-256 digest, replaces its executable and restarts. A declined version is remembered. Set `"skip_updates": true` in the active settings file while the app is closed to turn off checks.

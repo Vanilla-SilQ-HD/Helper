@@ -824,6 +824,7 @@ export component ModernPanel inherits ModernFrame {
     }
 
     default-text := T { x: 0; visible: false; text: @tr("Default"); font-size: 14px; accessible-role: none; }
+    temperature-text := T { x: 0; visible: false; text: @tr("Neutral"); font-size: 14px; accessible-role: none; }
     body := VerticalLayout {
         padding: 12px;
         spacing: 7px;
@@ -935,7 +936,7 @@ export component ModernPanel inherits ModernFrame {
             height: 30px;
             spacing: 6px;
             if App.status.gpu-error != "": Act { horizontal-stretch: 1; text: "⚠ " + App.status.gpu-error; clicked => { App.act("gpu-error", 0, 0); } }
-            if App.status.energy-saver: Act { horizontal-stretch: 1; primary: true; text: "Energy Saver"; clicked => { App.act("energy-saver", 0, 0); } }
+            if App.status.energy-saver: Act { horizontal-stretch: 1; primary: true; text: @tr("Energy Saver"); clicked => { App.act("energy-saver", 0, 0); } }
             if App.status.armoury: Act { horizontal-stretch: 1; text: "Armoury Crate"; clicked => { App.act("armoury", 0, 0); } }
         }
         // XG Mobile 外接显卡：接上才有。
@@ -1011,6 +1012,7 @@ export component ModernPanel inherits ModernFrame {
         }
         if App.status.visual-supported && Words.visual-blocked(App.status) == "": Line {
             title: @tr("Visual Mode");
+            name-width: clamp(232px - temperature-text.preferred-width - 44px, 90px, 122px);
             // 选中后先退回现值，等写入确认后再跟着状态变。
             ComboBox {
                 horizontal-stretch: 1;
@@ -1030,7 +1032,7 @@ export component ModernPanel inherits ModernFrame {
             ComboBox {
                 horizontal-stretch: 1;
                 preferred-width: 0px;
-                min-width: 110px;
+                min-width: max(110px, temperature-text.preferred-width + 44px);
                 accessible-label: @tr("Color Temperature");
                 enabled: root.on && (App.status.vivo || App.status.visual != 9);
                 property <int> actual: App.status.visual-temp;
@@ -1213,6 +1215,14 @@ export component ModernWindow inherits ModernFrame {
     page-height: max(root.height, root.compact ? body.preferred-height : body.min-height);
     property <bool> compact: root.page-width < 680px;
     property <bool> mode-above: root.page-width < 480px && App.status.mode > 2;
+    // Let the action buttons wrap before the selected profile name gets clipped.
+    profile-size := HorizontalLayout {
+        x: 0;
+        visible: false;
+        spacing: 8px;
+        T { text: @tr("Performance mode"); font-weight: 600; accessible-role: none; }
+        T { text: App.status.mode-name; font-size: 14px; accessible-role: none; }
+    }
     property <length> sheet-width: root.compact ? root.page-width - 28px : (root.page-width - 38px) / 2;
     property <length> power-width: root.compact ? root.page-width - 56px : (root.page-width - 82px) / 2;
     custom-text := T {
@@ -1259,7 +1269,8 @@ export component ModernWindow inherits ModernFrame {
                         height: 32px;
                         spacing: 8px;
                         horizontal-stretch: 1;
-                        preferred-width: root.compact && App.status.mode > 2 ? root.page-width - 28px : 320px;
+                        preferred-width: App.status.mode <= 2 ? 320px : root.compact ? root.page-width - 28px
+                            : min(root.page-width - 28px, max(320px, profile-size.preferred-width + 44px));
                         if !root.mode-above: T { text: @tr("Performance mode"); font-weight: 600; horizontal-stretch: 0; }
                         if !root.renaming: ModeBox {
                             horizontal-stretch: 1;
@@ -1302,7 +1313,7 @@ export component ModernWindow inherits ModernFrame {
                             Pick {
                                 width: App.status.has-xgm-fan ? 190px : 128px;
                                 label: @tr("Fan curve");
-                                model: App.status.has-mid ? (App.status.has-xgm-fan ? ["CPU", "GPU", "Mid", "XGM"] : ["CPU", "GPU", "Mid"]) : App.status.has-xgm-fan ? ["CPU", "GPU", "XGM"] : ["CPU", "GPU"];
+                                model: App.status.has-mid ? (App.status.has-xgm-fan ? ["CPU", "GPU", @tr("fan" => "Mid"), "XGM"] : ["CPU", "GPU", @tr("fan" => "Mid")]) : App.status.has-xgm-fan ? ["CPU", "GPU", "XGM"] : ["CPU", "GPU"];
                                 index: root.fan == 3 && !App.status.has-mid ? 2 : root.fan;
                                 selected(i) => { root.fan = i == 2 && !App.status.has-mid ? 3 : i; }
                             }
@@ -1699,7 +1710,7 @@ export component ModernWindow inherits ModernFrame {
                         horizontal-stretch: 1;
                         min-width: 0;
                         preferred-width: key.action == 18 ? max(104px, custom-text.preferred-width + 44px) : 236px;
-                        accessible-label: key.label + " Action";
+                        accessible-label: key.label + " " + @tr("Action");
                         model: Words.key-actions(App.status.key-kind);
                         // 用户选过以后绑定就断了，所以另外跟随 key.action（例如“恢复默认”）。
                         property <int> action: key.action;
@@ -1799,7 +1810,7 @@ export component ModernWindow inherits ModernFrame {
                     title: side.name;
                     Amount {
                         label: side.name;
-                        unit: "s";
+                        unit: @tr("s");
                         maximum: 3600;
                         actual: side.battery == 0 ? App.status.key-timeout-ac : App.status.key-timeout-battery;
                         committed(seconds) => { App.act("key-timeout", side.battery, seconds); }
@@ -1836,9 +1847,9 @@ export component ModernWindow inherits ModernFrame {
                     toggled(v) => { App.act(row.id, v ? 1 : 0, 0); }
                 }
                 if App.gamuts.length > 1 && App.status.visual-supported: Group {
-                    title: "Gamut";
+                    title: @tr("Gamut");
                     ModeBox {
-                        accessible-label: "Gamut";
+                        accessible-label: @tr("Gamut");
                         enabled: root.on && Words.visual-blocked(App.status) == "" && (App.status.vivo || App.status.visual != 9);
                         model: App.gamuts;
                         actual: App.status.gamut;
@@ -1860,8 +1871,8 @@ export component ModernWindow inherits ModernFrame {
                     FlexboxLayout {
                         alignment: stretch;
                         spacing: 6px;
-                        p-cores := ModeBox { horizontal-stretch: 1; preferred-width: 106px; accessible-label: "Pcores"; enabled: root.on; model: App.p-cores; property <int> picked: App.status.p-core; actual: self.picked; chosen(i) => { self.picked = i; } }
-                        e-cores := ModeBox { horizontal-stretch: 1; preferred-width: 106px; accessible-label: "Ecores"; enabled: root.on; model: App.e-cores; property <int> picked: App.status.e-core; actual: self.picked; chosen(i) => { self.picked = i; } }
+                        p-cores := ModeBox { horizontal-stretch: 1; preferred-width: 106px; accessible-label: @tr("Pcores"); enabled: root.on; model: App.p-cores; property <int> picked: App.status.p-core; actual: self.picked; chosen(i) => { self.picked = i; } }
+                        e-cores := ModeBox { horizontal-stretch: 1; preferred-width: 106px; accessible-label: @tr("Ecores"); enabled: root.on; model: App.e-cores; property <int> picked: App.status.e-core; actual: self.picked; chosen(i) => { self.picked = i; } }
                         Act { text: @tr("Apply"); enabled: root.on && App.busy == Busy.none; clicked => { App.act("cores", e-cores.picked, p-cores.picked); } }
                     }
                 }
@@ -1887,7 +1898,7 @@ export component ModernWindow inherits ModernFrame {
                     title: @tr("Time to hibernate in sleep on battery");
                     Amount {
                         label: @tr("Time to hibernate in sleep on battery");
-                        unit: "min";
+                        unit: @tr("min");
                         maximum: 3000000;
                         actual: App.status.hibernate > 3000000 ? 0 : App.status.hibernate;
                         enabled: root.on;

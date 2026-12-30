@@ -7,6 +7,10 @@ It is unsigned. Use builds from the project repository.
 Different ASUS models support different controls. The ASUS System
 Control Interface driver is required for hardware writes.
 
+Language
+Right-click the tray icon and choose Language to switch without restarting.
+Choose System Default to follow the Windows display language again.
+
 Settings
 Existing Rust profiles are reused in %APPDATA%\asus-laptop-control.
 Portable settings next to the executable take priority, first Helper.json,

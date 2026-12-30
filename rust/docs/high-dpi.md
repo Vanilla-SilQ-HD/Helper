@@ -17,12 +17,15 @@ On Linux the preview tests in `tools/app/tests/previews.rs` use the Slint softwa
 PREVIEWS_TO=/tmp/ghelper-previews cargo test --locked -p asus-laptop-control --test previews
 ```
 
+Run `cargo test --locked -p asus-laptop-control --test previews russian_labels_fit` to exercise a live language switch on an emulated 5120 × 1440 display. It checks text measurements and scrolls to the final control on the TUF panel, power page and two classic settings pages. The test switches back to English and checks for unintended control callbacks. The in-memory window adapter applies changes to minimum and maximum size while preserving manual resizing within those limits.
+
 ## Manual checks on Windows
 
 Use a test system with the normal app prerequisites. Launching the regular executable can apply saved laptop settings. Close other copies of G-Helper first.
 
 | Scenario | What to check |
 | --- | --- |
+| Change language while a window is open | Switch from English to Русский in the tray. Check the long profile name, neutral color setting, last button and selected core counts. Restart to check persistence, then select Язык → Как в Windows. Existing entries in the change history keep their original language. |
 | 5120 × 1440 at 100%, 125%, 150%, 175%, 200%, 225% and 250% | Open the panel from the tray, open Fans + Power, Settings and All readings, then close and reopen them. Both frames should stay inside the work area. The side window should meet the panel and clear the taskbar. |
 | 3840 × 2160 at 150% and 200%, then 1920 × 1080 at 200% and 250% | Check that the columns stack when necessary. Scroll to the bottom of each page. The last controls should be reachable. Switch tabs while scrolled down. |
 | Portrait display at 150% and a long translation on a narrow desktop | When the free strip beside the panel is too narrow, check that the second window can attach above or below the panel. With little room in either direction, check both scroll axes and the last power-mode selector. |

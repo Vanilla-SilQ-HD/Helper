@@ -1,27 +1,76 @@
-//! 由 Rust 生成的界面文字：英文、繁体中文、简体中文；其他语言用 G-Helper 的译文。
+//! Native labels use the bundled table. Formatted messages use Rust literals in t!.
 //! 译文按英文原文查找，所以源码已有的文字要照抄，改一个字母就查不到。`.slint` 里的文字走
 //! `lang/` 下的翻译文件。
 #![cfg_attr(not(windows), allow(dead_code))]
 
+use std::collections::HashMap;
+use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 static LANGUAGE: AtomicU8 = AtomicU8::new(0);
 /// 当前语言在 `WORDS` 里的列；0 是英文原文。
 static COLUMN: AtomicU8 = AtomicU8::new(0);
+
+// Keep the names readable even when the menus are in another language.
+pub const LANGUAGES: &[(&str, &str)] = &[
+    ("en", "English"),
+    ("ru", "Русский"),
+    ("ar", "العربية"),
+    ("cs-CZ", "Čeština"),
+    ("da", "Dansk"),
+    ("de", "Deutsch"),
+    ("es", "Español"),
+    ("fr", "Français"),
+    ("hu", "Magyar"),
+    ("id", "Bahasa Indonesia"),
+    ("it", "Italiano"),
+    ("ja", "日本語"),
+    ("ko", "한국어"),
+    ("lt", "Lietuvių"),
+    ("pl", "Polski"),
+    ("pt-BR", "Português (Brasil)"),
+    ("pt-PT", "Português (Portugal)"),
+    ("ro", "Română"),
+    ("tr", "Türkçe"),
+    ("uk", "Українська"),
+    ("vi", "Tiếng Việt"),
+    ("zh-CN", "简体中文"),
+    ("zh-TW", "繁體中文"),
+];
+
+pub fn menu_index(locale: Option<&str>) -> i32 {
+    let Some(locale) = locale else { return -1 };
+    translations(locale)
+        .iter()
+        .find_map(|name| LANGUAGES.iter().position(|(id, _)| id == name))
+        .unwrap_or(0) as i32
+}
+
 /// 由 `lang/generate.py` 生成：第一行是语言，第一列是英文原文。
 const WORDS: &str = include_str!("../lang/words.tsv");
+static ROWS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
+    WORDS
+        .lines()
+        .skip(1)
+        .filter_map(|line| line.split_once('\t'))
+        .collect()
+});
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Language {
     English,
     Traditional,
     Simplified,
+    Russian,
 }
 
 impl Language {
     /// Windows 的区域名称，例如 `zh-TW`、`zh-Hant-HK`、`en-US`。
     pub fn from_locale(locale: &str) -> Self {
         let locale = locale.to_ascii_lowercase();
+        if locale.split(['-', '_']).next() == Some("ru") {
+            return Self::Russian;
+        }
         if !locale.starts_with("zh") {
             return Self::English;
         }
@@ -39,6 +88,7 @@ impl Language {
         match LANGUAGE.load(Ordering::Relaxed) {
             1 => Self::Traditional,
             2 => Self::Simplified,
+            3 => Self::Russian,
             _ => Self::English,
         }
     }
@@ -50,6 +100,7 @@ pub fn translations(locale: &str) -> [&str; 3] {
     let regional = match (Language::from_locale(locale), language) {
         (Language::Traditional, _) => "zh-TW",
         (Language::Simplified, _) => "zh-CN",
+        (Language::Russian, _) => "ru",
         (_, "cs") => "cs-CZ",
         (_, "pt") if locale != "pt-BR" => "pt-PT",
         _ => "",
@@ -79,9 +130,9 @@ fn look_up(column: u8, english: &str) -> Option<&'static str> {
     if column == 0 {
         return None;
     }
-    let mut rows = WORDS.lines().map(|row| row.split('\t'));
-    let mut row = rows.find_map(|mut row| (row.next() == Some(english)).then_some(row))?;
-    row.nth(usize::from(column) - 1)
+    ROWS.get(english)?
+        .split('\t')
+        .nth(usize::from(column) - 1)
         .filter(|text| !text.is_empty())
 }
 
@@ -153,13 +204,12 @@ fn decode(bytes: &[u8], code_page: u32) -> String {
 /// `t!("English {x}", "繁體 {x}", "简体 {x}")`，变量用捕获形式。
 #[macro_export]
 macro_rules! t {
-    ($en:literal, $tw:literal, $cn:literal) => {
+    ($en:literal, $tw:literal, $cn:literal $(, $ru:literal)? $(,)?) => {
         match $crate::text::Language::current() {
-            $crate::text::Language::English => {
-                $crate::text::translated($en).map_or_else(|| format!($en), String::from)
-            }
             $crate::text::Language::Traditional => format!($tw),
             $crate::text::Language::Simplified => format!($cn),
+            $($crate::text::Language::Russian => format!($ru),)?
+            _ => $crate::text::translated($en).map_or_else(|| format!($en), String::from),
         }
     };
 }
@@ -184,6 +234,40 @@ mod tests {
         let columns = |row: &str| row.split('\t').count();
         let expected = columns(WORDS.lines().next().unwrap());
         assert!(WORDS.lines().all(|row| columns(row) == expected));
+    }
+
+    #[test]
+    fn language_menu_lists_every_bundled_language_once() {
+        let columns = WORDS.lines().next().unwrap().split('\t').skip(1);
+        let mut expected = columns.chain(["en", "zh-CN", "zh-TW"]).collect::<Vec<_>>();
+        let mut listed = super::LANGUAGES
+            .iter()
+            .map(|(id, _)| *id)
+            .collect::<Vec<_>>();
+        for (i, code) in listed.iter().enumerate() {
+            assert_eq!(super::menu_index(Some(code)), i as i32);
+        }
+        expected.sort_unstable();
+        listed.sort_unstable();
+        assert_eq!(listed, expected);
+        assert_eq!(super::menu_index(None), -1);
+        assert_eq!(
+            super::menu_index(Some("ru-RU")),
+            super::menu_index(Some("ru"))
+        );
+    }
+
+    #[test]
+    fn russian_uses_one_catalog_for_windows_and_portable_locales() {
+        for locale in ["ru", "ru-RU", "ru-KZ", "RU_ru"] {
+            assert_eq!(Language::from_locale(locale), Russian);
+            assert_eq!(super::translations(locale)[0], "ru");
+            let col = column(locale);
+            assert_eq!(look_up(col, "Charging"), Some("Зарядка"));
+            assert_eq!(look_up(col, "Motherboard"), None);
+            assert!(super::ROWS.keys().all(|word| look_up(col, word).is_some()));
+        }
+        assert_eq!(Language::from_locale("run"), English);
     }
 
     #[test]

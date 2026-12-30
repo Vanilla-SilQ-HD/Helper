@@ -6,8 +6,8 @@
 - `<语言>/LC_MESSAGES/*.po`：`ui/*.slint` 里 `@tr` 的文字。
 - `words.tsv`：`src/**/*.rs` 里 `t!` 的文字；第一行是语言，第一列是英文原文。
 
-译文按英文原文查找，所以源码已有的文字要照抄。源码没有的只有繁体和简体中文，来自同目录的
-chinese.json（`.slint`）或 `t!` 本身，其他语言显示英文。
+Helper also maintains russian.json for Slint and plain Rust strings. Rust messages with
+named arguments keep the Russian format literal in t! so rustc checks the arguments.
 `--check` 只比对，生成的文件不是最新时以 1 退出。
 """
 import json
@@ -58,7 +58,7 @@ def plain(text):
 
 
 def sources(folder, pattern):
-    return "\n".join(path.read_text() for path in sorted((here.parent / folder).rglob(pattern)))
+    return "\n".join(path.read_text(encoding="utf-8") for path in sorted((here.parent / folder).rglob(pattern)))
 
 
 english = read(strings / "Strings.resx")
@@ -93,6 +93,24 @@ def written_out(text):
     return [value for value in english.values() if re.fullmatch(pattern, value)]
 
 
+def check_arguments(source, translated):
+    def fields(text):
+        return sorted(re.findall(r"\{[^{}]*\}", text))
+
+    if fields(source) != fields(translated):
+        problems.append(f"Russian placeholders differ: {source!r} -> {translated!r}")
+
+
+def russian(name):
+    used_russian.add(name)
+    value = catalog.get(name)
+    if not value or not value.strip():
+        problems.append(f"Missing Russian translation: {name!r}")
+        return ""
+    check_arguments(name, value)
+    return value
+
+
 def gettext(own):
     """`.slint` 的译文。"""
     # @tr("语境" => "原文") 在 chinese.json 中的键是 "语境|原文"。
@@ -103,11 +121,13 @@ def gettext(own):
         problems.append(f"源码有译文，但数字写在文字里：{hidden}")
     if unused := sorted(set(own) - names):
         problems.append(f"chinese.json 里没有用到：{unused}")
-    for language in translations:
+    for language in [*translations, "ru"]:
         entries = []
         for context, text in wanted:
             name = f"{context}|{text}" if context else text
-            if language in CHINESE and name in own:
+            if language == "ru":
+                value = russian(name)
+            elif language in CHINESE and name in own:
                 value = own[name][CHINESE[language]]
             else:
                 value = translation(language, text, context)
@@ -129,29 +149,40 @@ def gettext(own):
 def table():
     """`t!` 的译文。"""
     languages = [language for language in translations if language not in CHINESE]
-    used = {plain(text) for text in re.findall(rf"\bt!\(\s*{STRING}", sources("src", "*.rs"))}
-    rows = [["", *languages]]
-    for text in sorted(used & set(english.values())):
-        row = [text, *(translation(language, text) for language in languages)]
-        if any(row[1:]):
-            rows.append(row)
+    source = re.sub(r"(?m)^\s*//.*$", "", sources("src", "*.rs"))
+    calls = re.findall(rf"\bt!\(\s*{STRING}\s*,\s*{STRING}\s*,\s*{STRING}(?:\s*,\s*{STRING})?\s*,?\s*\)", source)
+    if len(calls) != len(re.findall(rf"\bt!\(\s*{STRING}", source)):
+        problems.append("Unrecognized t! call")
+    used = set()
+    for text, _, _, formatted in calls:
+        if formatted or "{" in text:
+            check_arguments(text, formatted)
+        elif text != ", ":
+            used.add(plain(text))
+    rows = [["", *languages, "ru"]]
+    for text in sorted(used):
+        rows.append([text, *(translation(language, text) for language in languages), russian(text)])
     if broken := [row[0] for row in rows if any(re.search(r"[\t\r\n]", cell) for cell in row)]:
         problems.append(f"words.tsv 装不下有换行或制表符的文字：{broken}")
     yield "words.tsv", "".join("\t".join(row) + "\n" for row in rows)
 
 
 problems = []
-files = dict([*gettext(json.loads((here / "chinese.json").read_text())), *table()])
+catalog = json.loads((here / "russian.json").read_text(encoding="utf-8"))
+used_russian = set()
+files = dict([*gettext(json.loads((here / "chinese.json").read_text(encoding="utf-8"))), *table()])
+if stale := sorted(catalog.keys() - used_russian):
+    problems.append(f"Unused entries in russian.json: {stale}")
 # 源码的译文偶尔把换行写成反斜杠和 n，界面上会原样显示。
 problems += [f"{name} 有字面的 \\n" for name, text in files.items() if name == "words.tsv" and "\\n" in text]
 problems += [f"{name} 有字面的 \\n" for name, text in files.items() if name.endswith(".po") and "\\\\n" in text]
 if "--check" in sys.argv:
-    current = lambda name: (here / name).read_text() if (here / name).exists() else None
+    current = lambda name: (here / name).read_text(encoding="utf-8") if (here / name).exists() else None
     problems += [f"{name} 不是最新的" for name, text in files.items() if current(name) != text]
 elif not problems:
     for name, text in files.items():
         (here / name).parent.mkdir(parents=True, exist_ok=True)
-        (here / name).write_text(text)
-print(f"{len(translations)} 种语言，words.tsv 有 {files['words.tsv'].count(chr(10)) - 1} 段文字")
+        (here / name).write_text(text, encoding="utf-8")
+print(f"{len(files) - 1} 种语言，words.tsv 有 {files['words.tsv'].count(chr(10)) - 1} 段文字")
 if problems:
     sys.exit("\n".join(problems))

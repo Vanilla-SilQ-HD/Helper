@@ -398,7 +398,7 @@ export component ClassicWindow inherits ClassicFrame {
     }
     if App.status.visual-supported && root.blocked == "" && App.gamuts.length > 1: Combo {
         x: 263.5px; y: root.p + root.dim + 334.5px; width: 115.5px;
-        label: "Gamut";
+        label: @tr("Gamut");
         model: App.gamuts;
         index: App.status.gamut;
         enabled: root.on && (App.status.vivo || App.status.visual != 9);
@@ -619,7 +619,7 @@ export component ClassicWindow inherits ClassicFrame {
     }
     if App.status.energy-saver: RButton {
         x: 211px; y: root.k3 + 518px; width: 92px; height: 17.5px;
-        text: "Energy Saver";
+        text: @tr("Energy Saver");
         small: true;
         accent: Classic.eco;
         active: true;
@@ -879,8 +879,8 @@ export component ClassicFans inherits ClassicFrame {
             enabled: root.on;
             selected(i) => { App.act("boost", i, 0); }
         }
-        property <string> total-name: App.status.second-cpu ? @tr("Platform (CPU + GPU)") : App.status.amd ? "SPL (CPU sustained)" : "PL1 (CPU sustained)";
-        property <string> second-name: App.status.second-cpu ? "CPU" : App.status.amd ? "sPPT (CPU long boost)" : "PL2 (CPU long boost)";
+        property <string> total-name: App.status.second-cpu ? @tr("Platform (CPU + GPU)") : (App.status.amd ? "SPL" : "PL1") + " (" + @tr("CPU sustained") + ")";
+        property <string> second-name: App.status.second-cpu ? "CPU" : (App.status.amd ? "sPPT" : "PL2") + " (" + @tr("CPU long boost") + ")";
         if App.status.power-known: Rectangle {
         Title { x: 10px; y: 134px; icon: @image-url("icons/cpu.png"); text: @tr("Power Limits"); }
         Dial {
@@ -1341,7 +1341,7 @@ export component ClassicExtra inherits ClassicFrame {
     }
     property <bool> on: App.status.writable;
     FocusHome { }
-    pure function seconds(value: int) -> string { value == 0 ? @tr("Off") : value + " (sec)" }
+    pure function seconds(value: int) -> string { value == 0 ? @tr("Off") : value + " (" + @tr("sec") + ")" }
 
     Section { x: 8px; y: 8px; width: root.right-edge; icon: @image-url("icons/keyboard.png"); text: @tr("Key Bindings"); }
     IconLink { x: root.right-edge - 20px; y: 13px; icon: @image-url("icons/help.png"); label: @tr("Help"); clicked => { App.open-link("help"); } }
@@ -1358,7 +1358,7 @@ export component ClassicExtra inherits ClassicFrame {
         action-box := Combo {
             x: max(name.x + name.preferred-width + 4px, min(113px, root.page-width - root.key-margin - 140px - self.width));
             width: clamp(self.fitted-width, 186px, 250px); height: 20px;
-            label: key.label + " Action";
+            label: key.label + " " + @tr("Action");
             model: Words.key-actions(App.status.key-kind);
             index: key.action;
             selected(action) => { App.act("bind", key.slot, action); }
@@ -1459,10 +1459,11 @@ export component ClassicExtra inherits ClassicFrame {
     if App.debug: Rectangle {
         x: 0; y: 361px + root.shift; width: 100%; height: 24px;
         Title { x: 20px; icon: @image-url("icons/heartbeat.png"); text: @tr("ACPI DEVS Test") + (App.acpi-result == "" ? "" : " : " + App.acpi-result); }
-        command := TestField { x: 241px; width: root.right-edge - 367px; label: @tr("Address"); text: "110034"; }
-        param := TestField { x: root.right-edge - 122px; width: 64px; label: @tr("Value"); text: "0x0303"; }
-        RButton {
-            x: root.right-edge - 53px; width: 53px; height: 24px;
+        command := TestField { x: 241px; width: param.x - self.x - 4px; label: @tr("Address"); text: "110034"; }
+        param := TestField { x: send.x - 69px; width: 64px; label: @tr("Value"); text: "0x0303"; }
+        send-size := Label { x: 0; visible: false; text: @tr("Send"); accessible-role: none; }
+        send := RButton {
+            x: root.right-edge - self.width; width: max(53px, send-size.preferred-width + 12px); height: 24px;
             text: @tr("Send");
             secondary: true;
             enabled: root.on;
@@ -1553,7 +1554,7 @@ export component ClassicExtra inherits ClassicFrame {
         Label { x: 20px; width: 170px; height: 20px; overflow: elide; text: @tr("CPU Cores Configuration"); }
         p-cores := Combo {
             x: 192px; width: 90px;
-            label: "Pcores";
+            label: @tr("Pcores");
             model: App.p-cores;
             property <int> picked: App.status.p-core;
             index: self.picked;
@@ -1562,7 +1563,7 @@ export component ClassicExtra inherits ClassicFrame {
         }
         e-cores := Combo {
             x: 288px; width: 90px;
-            label: "Ecores";
+            label: @tr("Ecores");
             model: App.e-cores;
             property <int> picked: App.status.e-core;
             index: self.picked;
@@ -1585,7 +1586,7 @@ export component ClassicExtra inherits ClassicFrame {
         maximum: 3000000;
         step: 10;
         actual: App.status.hibernate > 3000000 ? 0 : App.status.hibernate;
-        idle: self.now == 0 ? @tr("Off") : self.now + " (min)";
+        idle: self.now == 0 ? @tr("Off") : self.now + " (" + @tr("min") + ")";
         enabled: root.on;
         committed(to) => { App.act("hibernate", to, 0); }
     }

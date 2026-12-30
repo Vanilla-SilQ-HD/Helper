@@ -1,0 +1,1516 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "A previous value could not be restored. Restart the app before changing anything else."
+msgstr "Не удалось восстановить прежнее значение. Перезапустите Helper, прежде чем менять другие настройки."
+
+msgid "ACPI DEVS Test"
+msgstr "Тест ACPI DEVS"
+
+msgid "ASUS background services"
+msgstr "Фоновые службы ASUS"
+
+msgid "Acceleration"
+msgstr "Ускорение"
+
+msgid "Action"
+msgstr "Действие"
+
+msgid "Adaptive ANC"
+msgstr "Адаптивное шумоподавление"
+
+msgid "Add"
+msgstr "Добавить"
+
+msgid "Address"
+msgstr "Адрес"
+
+msgid "Advanced"
+msgstr "Расширенные"
+
+msgid "Aggressive"
+msgstr "Агрессивный"
+
+msgid "Aggressive at Guaranteed"
+msgstr "Агрессивный при гарантированной частоте"
+
+msgid "All"
+msgstr "Все"
+
+msgid "All readings"
+msgstr "Все показатели"
+
+msgid "Ally Controller"
+msgstr "Геймпад Ally"
+
+msgid "Already donated"
+msgstr "Уже поддержал"
+
+msgid "Always"
+msgstr "Всегда"
+
+msgid "Ambient"
+msgstr "Адаптивная"
+
+msgid "Ambient light sensor"
+msgstr "Датчик освещения"
+
+msgid "Ambient mode may increase resource usage"
+msgstr "Адаптивная подсветка может увеличить нагрузку на систему"
+
+msgid "Angle Snapping / Tuning"
+msgstr "Коррекция угла"
+
+msgid "Animation"
+msgstr "Анимация"
+
+msgid "Animation Direction"
+msgstr "Направление"
+
+msgid "Animation Pattern"
+msgstr "Тип анимации"
+
+msgid "Animation Speed"
+msgstr "Скорость"
+
+msgid "Animations"
+msgstr "Анимации"
+
+msgid "Anime Matrix"
+msgstr "AniMe Matrix"
+
+msgid "Applied"
+msgstr "Применено"
+
+msgid "Apply"
+msgstr "Применить"
+
+msgid "Apply Fan Curve"
+msgstr "Применить кривую"
+
+msgid "Apply Power Limits"
+msgstr "Применить лимиты"
+
+msgid "Asus Services Running"
+msgstr "Активные службы ASUS"
+
+msgid "Audio"
+msgstr "Звук"
+
+msgid "Auto"
+msgstr "Авто"
+
+msgid "Auto Apply"
+msgstr "Применять автоматически"
+
+msgid "Auto Power Off After"
+msgstr "Автоотключение через"
+
+msgid "Auto Toggle Clamshell Mode"
+msgstr "Автоматический режим с закрытой крышкой"
+
+msgid "Automatic"
+msgstr "Автоматически"
+
+msgid "Automatic keeps the NVIDIA GPU off"
+msgstr "В авторежиме видеокарта NVIDIA остаётся выключенной"
+
+msgid "Automation and keys"
+msgstr "Автоматизация и клавиши"
+
+msgid "Awake"
+msgstr "В работе"
+
+msgid "BIOS and Driver Updates"
+msgstr "Обновления BIOS и драйверов"
+
+msgid "Back"
+msgstr "Назад"
+
+msgid "Backlight Down"
+msgstr "Убавить подсветку"
+
+msgid "Backlight Timeout when on battery"
+msgstr "Задержка от батареи"
+
+msgid "Backlight Timeout when plugged"
+msgstr "Задержка от сети"
+
+msgid "Backlight Up"
+msgstr "Усилить подсветку"
+
+msgid "Backlight timeout plugged / on battery"
+msgstr "Тайм-аут подсветки от сети и батареи"
+
+msgid "Balanced"
+msgstr "Баланс"
+
+msgid "Bars"
+msgstr "Полосы"
+
+msgid "Battery"
+msgstr "Батарея"
+
+msgid "Battery Charge Limit"
+msgstr "Предел заряда"
+
+msgid "Battery Health"
+msgstr "Состояние батареи"
+
+msgid "Battery Level"
+msgstr "Заряд батареи"
+
+msgid "Battery State"
+msgstr "Статус батареи"
+
+msgid "Battery level indicator"
+msgstr "Индикатор заряда"
+
+msgid "Battery, always"
+msgstr "Всегда показывать заряд"
+
+msgid "Battery, when unplugged"
+msgstr "Показывать заряд без сети"
+
+msgid "Best performance"
+msgstr "Макс. производительность"
+
+msgid "Best power efficiency"
+msgstr "Макс. энергоэффективность"
+
+msgid "Binary Banner"
+msgstr "Двоичный баннер"
+
+msgid "Binding"
+msgstr "Назначение"
+
+msgid "Bit Stream"
+msgstr "Поток битов"
+
+msgid "Black and white tray icon"
+msgstr "Чёрно-белый значок в трее"
+
+msgid "Boom"
+msgstr "Взрыв"
+
+msgid "Boost off"
+msgstr "Без ускорения"
+
+msgid "Boost on"
+msgstr "Ускорение"
+
+msgid "Boot"
+msgstr "Запуск"
+
+msgid "Boot Sound"
+msgstr "Звук при запуске"
+
+msgid "Bounce"
+msgstr "Отскок"
+
+msgid "Breathe"
+msgstr "Дыхание"
+
+msgid "Bright"
+msgstr "Ярко"
+
+msgid "Brightness"
+msgstr "Яркость"
+
+msgid "Brightness Down"
+msgstr "Уменьшить яркость"
+
+msgid "Brightness Up"
+msgstr "Увеличить яркость"
+
+msgid "Button Response"
+msgstr "Отклик кнопок"
+
+msgid "Buzzer"
+msgstr "Зуммер"
+
+msgid "CPU Boost"
+msgstr "Ускорение CPU"
+
+msgid "CPU Cores Configuration"
+msgstr "Ядра процессора"
+
+msgid "CPU Fan Profile"
+msgstr "Вентилятор CPU"
+
+msgid "CPU Temp Limit"
+msgstr "Лимит температуры CPU"
+
+msgid "CPU Temperature Limit"
+msgstr "Предел температуры CPU"
+
+msgid "CPU fan curve"
+msgstr "Кривая вентилятора CPU"
+
+msgid "CPU long boost"
+msgstr "долгий буст CPU"
+
+msgid "CPU power limit"
+msgstr "Лимит мощности CPU"
+
+msgid "CPU short boost"
+msgstr "краткий буст CPU"
+
+msgid "CPU sustained"
+msgstr "лимит CPU"
+
+msgid "CPU temperature and undervolt"
+msgstr "Температура и напряжение CPU"
+
+msgid "CPU temperature limit"
+msgstr "Предел температуры CPU"
+
+msgid "CPU: {0}  Fan: {1}"
+msgstr "CPU {0}  Вент. {1}"
+
+msgid "Calculator"
+msgstr "Калькулятор"
+
+msgid "Calibrate"
+msgstr "Калибровка"
+
+msgid "Can't check local version"
+msgstr "Не удалось узнать установленную версию"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Charge"
+msgstr "Заряд"
+
+msgid "Chart"
+msgstr "График"
+
+msgid "Check failed"
+msgstr "Ошибка проверки"
+
+msgid "Checking"
+msgstr "Проверка"
+
+msgid "Cinema"
+msgstr "Кино"
+
+msgid "Clamp to Grid"
+msgstr "Привязка к сетке"
+
+msgid "Classic view"
+msgstr "Классический вид"
+
+msgid "Clock"
+msgstr "Часы"
+
+msgid "Clock changes need this app to run as administrator."
+msgstr "Для изменения частот запустите Helper от имени администратора."
+
+msgid "Clockwise"
+msgstr "По часовой стрелке"
+
+msgid "Close programs that keep the NVIDIA GPU on"
+msgstr "Закрыть программы, использующие NVIDIA"
+
+msgid "Cold"
+msgstr "Холодный +1"
+
+msgid "Colder"
+msgstr "Холодный +2"
+
+msgid "Coldest"
+msgstr "Холодный +3"
+
+msgid "Color"
+msgstr "Цвет"
+
+msgid "Color Cycle"
+msgstr "Смена цветов"
+
+msgid "Color Temperature"
+msgstr "Цветовая температура"
+
+msgid "Combos"
+msgstr "Сочетания"
+
+msgid "Comet"
+msgstr "Комета"
+
+msgid "Confirmed"
+msgstr "Подтверждено"
+
+msgid "Contrast"
+msgstr "Контрастность"
+
+msgid "Controller"
+msgstr "Геймпад"
+
+msgid "Controller Mode"
+msgstr "Режим геймпада"
+
+msgid "Core"
+msgstr "Ядро"
+
+msgid "Core Clock Limit"
+msgstr "Лимит частоты ядра"
+
+msgid "Core Clock Offset"
+msgstr "Сдвиг частоты ядра"
+
+msgid "Counterclockwise"
+msgstr "Против часовой стрелки"
+
+msgid "Cross Loading Processor Power"
+msgstr "Мощность CPU при нагрузке на GPU"
+
+msgid "Curve in use"
+msgstr "Активная кривая"
+
+msgid "Custom"
+msgstr "Свой"
+
+msgid "Custom modes"
+msgstr "Свои режимы"
+
+msgid "Dark"
+msgstr "Без подсветки"
+
+msgid "Date Format"
+msgstr "Формат даты"
+
+msgid "Deceleration"
+msgstr "Замедление"
+
+msgid "Default"
+msgstr "По умолчанию"
+
+msgid "Diagonal"
+msgstr "По диагонали"
+
+msgid "Dim"
+msgstr "Приглушённая"
+
+msgid "Dim on low battery"
+msgstr "Приглушать при низком заряде"
+
+msgid "Disable Controller"
+msgstr "Отключить геймпад"
+
+msgid "Disable PCIe Link State Management (plugged in)"
+msgstr "Отключить энергосбережение PCIe от сети"
+
+msgid "Disable networking in Modern Standby"
+msgstr "Отключать сеть в Modern Standby"
+
+msgid "Disable on battery"
+msgstr "Отключать от батареи"
+
+msgid "Disable on lid close"
+msgstr "Отключать при закрытии крышки"
+
+msgid "Disable screen overdrive"
+msgstr "Отключить разгон матрицы"
+
+msgid "Disable sleep on lid close when plugged in and external monitor is connected"
+msgstr "Не переходить в сон при закрытии крышки, если подключены питание и внешний монитор"
+
+msgid "Disabled"
+msgstr "Выкл."
+
+msgid "Disables dGPU to save battery"
+msgstr "Отключает дискретную видеокарту для экономии заряда"
+
+msgid "Dock"
+msgstr "Док-станция"
+
+msgid "Donate"
+msgstr "Поддержать"
+
+msgid "Done"
+msgstr "Готово"
+
+msgid "Download"
+msgstr "Скачать"
+
+msgid "Download Color Profiles"
+msgstr "Скачать цветовые профили"
+
+msgid "Download: {0}"
+msgstr "Скачать {0}"
+
+msgid "Drivers and Software"
+msgstr "Драйверы и ПО"
+
+msgid "E-Reading"
+msgstr "Чтение"
+
+msgid "Each change is written at once, listed here, and can be undone."
+msgstr "Изменения применяются сразу. Здесь их можно просмотреть и отменить."
+
+msgid "Eco"
+msgstr "Эко"
+
+msgid "Ecores"
+msgstr "E-ядра"
+
+msgid "Efficiency"
+msgstr "Эффективность"
+
+msgid "Efficient Aggressive"
+msgstr "Эффективный агрессивный"
+
+msgid "Efficient Enabled"
+msgstr "Эффективный"
+
+msgid "Efficient at Guaranteed"
+msgstr "Эффективный при гарантированной частоте"
+
+msgid "Enabled"
+msgstr "Вкл."
+
+msgid "Enables dGPU for standard use"
+msgstr "Включает дискретную видеокарту для обычной работы"
+
+msgid "Energy Saver"
+msgstr "Энергосбережение"
+
+msgid "Energy Settings"
+msgstr "Электропитание"
+
+msgid "Enhanced Vibration"
+msgstr "Усиленная вибрация"
+
+msgid "Equalizer"
+msgstr "Эквалайзер"
+
+msgid "Export Profile"
+msgstr "Экспорт профиля"
+
+msgid "External"
+msgstr "Внешний"
+
+msgid "Extra"
+msgstr "Ещё"
+
+msgid "Extra Settings"
+msgstr "Дополнительные настройки"
+
+msgid "Extreme Low Motion Blur"
+msgstr "Подавление размытия в движении"
+
+msgid "Eyecare"
+msgstr "Защита глаз"
+
+msgid "Factory Defaults"
+msgstr "Заводские настройки"
+
+msgid "Fan"
+msgstr "Вентилятор"
+
+msgid "Fan Curves"
+msgstr "Кривые вентиляторов"
+
+msgid "Fan curve"
+msgstr "Кривая вентилятора"
+
+msgid "Fan hysteresis"
+msgstr "Гистерезис вентилятора"
+
+msgid "Fans + Power"
+msgstr "Охлаждение"
+
+msgid "Fans and Power"
+msgstr "Охлаждение и питание"
+
+msgid "Fast"
+msgstr "Быстро"
+
+msgid "Fast only when plugged in"
+msgstr "Быстро только от сети"
+
+msgid "Fill All"
+msgstr "Заполнить всё"
+
+msgid "Firmware default"
+msgstr "Как в прошивке"
+
+msgid "Firmware minimum speed"
+msgstr "Минимум по прошивке"
+
+msgid "Flicker-free Dimming"
+msgstr "Яркость без мерцания"
+
+msgid "Flow"
+msgstr "Поток"
+
+msgid "Flux"
+msgstr "Пульсация"
+
+msgid "Font"
+msgstr "Шрифт"
+
+msgid "Font Size"
+msgstr "Размер шрифта"
+
+msgid "GPU Fan Profile"
+msgstr "Вентилятор GPU"
+
+msgid "GPU Mode"
+msgstr "Режим GPU"
+
+msgid "GPU Power"
+msgstr "Мощность GPU"
+
+msgid "GPU Settings"
+msgstr "Настройки GPU"
+
+msgid "GPU clocks"
+msgstr "Частоты GPU"
+
+msgid "GPU fan curve"
+msgstr "Кривая вентилятора GPU"
+
+msgid "GPU to CPU Dynamic Boost"
+msgstr "Dynamic Boost от GPU к CPU"
+
+msgid "GPU: {0}  Fan: {1}"
+msgstr "GPU {0}  Вент. {1}"
+
+msgid "Game Over"
+msgstr "Игра окончена"
+
+msgid "Gamut"
+msgstr "Цветовой охват"
+
+msgid "HDR Color Control"
+msgstr "Цвета HDR"
+
+msgid "Hazard"
+msgstr "Опасность"
+
+msgid "Help"
+msgstr "Справка"
+
+msgid "High"
+msgstr "Высокая"
+
+msgid "High performance plan"
+msgstr "Высокая производительность"
+
+msgid "Hold Ctrl + Shift + Alt over it: drag to move, click to switch preset, scroll to resize."
+msgstr "Удерживая Ctrl + Shift + Alt, перетащите оверлей для перемещения, нажмите для смены режима или прокрутите колесо для изменения размера."
+
+msgid "Hold SHIFT to drag all points together"
+msgstr "Удерживайте Shift, чтобы двигать все точки сразу"
+
+msgid "Hysteresis Down"
+msgstr "Гистерезис снижения"
+
+msgid "Hysteresis Up"
+msgstr "Гистерезис роста"
+
+msgid "Image Rotation"
+msgstr "Поворот изображения"
+
+msgid "Import Profile"
+msgstr "Импорт профиля"
+
+msgid "Inline"
+msgstr "В строку"
+
+msgid "Install PawnIO Driver (pawnio.eu)"
+msgstr "Установить драйвер PawnIO (pawnio.eu)"
+
+msgid "Installed: {0}"
+msgstr "Установлено {0}"
+
+msgid "Interfacing"
+msgstr "Связь"
+
+msgid "Interval"
+msgstr "Интервал"
+
+msgid "Keep GPU disabled on USB-C charger in Optimized mode"
+msgstr "В режиме «Оптимальный» не включать GPU при питании от USB-C"
+
+msgid "Keep app window always on top"
+msgstr "Поверх всех окон"
+
+msgid "Key Bindings"
+msgstr "Назначение клавиш"
+
+msgid "Keyboard"
+msgstr "Клавиатура"
+
+msgid "Keyboard brightness"
+msgstr "Яркость подсветки"
+
+msgid "Keyboard light"
+msgstr "Подсветка"
+
+msgid "Keys"
+msgstr "Клавиши"
+
+msgid "Keystone Sound"
+msgstr "Звук Keystone"
+
+msgid "LED Status Indicators"
+msgstr "Световые индикаторы"
+
+msgid "Labels"
+msgstr "Подписи"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Laptop Backlight"
+msgstr "Подсветка ноутбука"
+
+msgid "Laptop Keyboard"
+msgstr "Клавиатура ноутбука"
+
+msgid "Launch"
+msgstr "Запуск"
+
+msgid "Left Stick Deadzones"
+msgstr "Мёртвые зоны левого стика"
+
+msgid "Left Trigger Deadzones"
+msgstr "Мёртвые зоны левого курка"
+
+msgid "Legend"
+msgstr "Обозначения"
+
+msgid "Lid"
+msgstr "Крышка"
+
+msgid "Lift Off Distance"
+msgstr "Высота отрыва"
+
+msgid "Light and Windows"
+msgstr "Подсветка и Windows"
+
+msgid "Lightbar"
+msgstr "Полоса"
+
+msgid "Lighting"
+msgstr "Подсветка"
+
+msgid "Lighting Mode"
+msgstr "Режим подсветки"
+
+msgid "Limit"
+msgstr "Лимит"
+
+msgid "Load"
+msgstr "Нагрузка"
+
+msgid "Loading"
+msgstr "Загрузка"
+
+msgid "Lock Screen"
+msgstr "Блокировка экрана"
+
+msgid "Logo"
+msgstr "Логотип"
+
+msgid "Low"
+msgstr "Низкая"
+
+msgid "Low Battery Warning at"
+msgstr "Предупреждать при заряде"
+
+msgid "Low battery alert"
+msgstr "Низкий заряд"
+
+msgid "Manual"
+msgstr "Вручную"
+
+msgid "Max"
+msgstr "Макс."
+
+msgid "Max refresh rate for lower latency"
+msgstr "Максимальная частота обновления для снижения задержки"
+
+msgid "Maximum"
+msgstr "Максимум"
+
+msgid "Medium"
+msgstr "Средняя"
+
+msgid "Memory Clock Offset"
+msgstr "Сдвиг частоты памяти"
+
+msgid "Memory assigned to iGPU"
+msgstr "Память для встроенной графики"
+
+msgid "Microphone"
+msgstr "Микрофон"
+
+msgid "Mid"
+msgstr "Средняя"
+
+msgid "Mid Fan Profile"
+msgstr "Центральный вентилятор"
+
+msgid "Mid Fan: {0}"
+msgstr "Центр {0}"
+
+msgid "Mid fan curve"
+msgstr "Кривая центрального вентилятора"
+
+msgid "Minimum"
+msgstr "Минимум"
+
+msgid "Minute"
+msgstr "мин"
+
+msgid "Minutes"
+msgstr "мин"
+
+msgid "Mode"
+msgstr "Режим"
+
+msgid "Motion Sync"
+msgstr "Синхронизация движений"
+
+msgid "Mouse"
+msgstr "Мышь"
+
+msgid "Multi Zone"
+msgstr "Несколько зон"
+
+msgid "Multi Zone Strong"
+msgstr "Усиленный по зонам"
+
+msgid "Multimedia"
+msgstr "Мультимедиа"
+
+msgid "Music"
+msgstr "Музыка"
+
+msgid "Mute Mic"
+msgstr "Выключить микрофон"
+
+msgid "Needs administrator"
+msgstr "Нужны права администратора"
+
+msgid "Needs the PawnIO driver"
+msgstr "Нужен драйвер PawnIO"
+
+msgid "Neutral"
+msgstr "Нейтральный"
+
+msgid "Never"
+msgstr "Никогда"
+
+msgid "New look"
+msgstr "Новый вид"
+
+msgid "New updates"
+msgstr "Доступны обновления"
+
+msgid "No"
+msgstr "Нет"
+
+msgid "No changes yet"
+msgstr "Изменений пока нет"
+
+msgid "No new updates"
+msgstr "Обновлений нет"
+
+msgid "Noise Reduction"
+msgstr "Шумоподавление"
+
+msgid "None"
+msgstr "Нет"
+
+msgid "Normal"
+msgstr "Норма"
+
+msgid "Not interested"
+msgstr "Не сейчас"
+
+msgid "Now {0}, {1}"
+msgstr "Сейчас {0}, {1}"
+
+msgid "OK"
+msgstr "ОК"
+
+msgid "Off"
+msgstr "Выкл."
+
+msgid "On"
+msgstr "Вкл."
+
+msgid "On Always"
+msgstr "Всегда"
+
+msgid "On Battery"
+msgstr "От батареи"
+
+msgid "On only when plugged in"
+msgstr "Только от сети"
+
+msgid "One Zone"
+msgstr "Одна зона"
+
+msgid "One time charge to 100%"
+msgstr "Разово зарядить до 100%"
+
+msgid "Only with an external screen and the charger connected"
+msgstr "Только при подключении внешнего экрана и питания"
+
+msgid "Open"
+msgstr "Открыть"
+
+msgid "Open Helper window"
+msgstr "Открыть Helper"
+
+msgid "Open log"
+msgstr "Открыть журнал"
+
+msgid "Optimal Display Brightness"
+msgstr "Оптимальная яркость"
+
+msgid "Optimized"
+msgstr "Оптимальный"
+
+msgid "Other"
+msgstr "Другое"
+
+msgid "Overdrive"
+msgstr "Разгон матрицы"
+
+msgid "Overlay"
+msgstr "Оверлей"
+
+msgid "Overlay only in games"
+msgstr "Оверлей только в играх"
+
+msgid "Pcores"
+msgstr "P-ядра"
+
+msgid "Performance"
+msgstr "Производительность"
+
+msgid "Performance mode"
+msgstr "Профиль"
+
+msgid "Phantom"
+msgstr "Фантом"
+
+msgid "Picture"
+msgstr "Изображение"
+
+msgid "Picture / Gif"
+msgstr "Картинка или GIF"
+
+msgid "Platform (CPU + GPU)"
+msgstr "Система (CPU + GPU)"
+
+msgid "Play / Pause"
+msgstr "Пуск и пауза"
+
+msgid "Please disable Windows > Dynamic Lighting"
+msgstr "Отключите «Динамическое освещение» в Windows"
+
+msgid "Polling Rate"
+msgstr "Частота опроса"
+
+msgid "Power"
+msgstr "Мощность"
+
+msgid "Power Limits"
+msgstr "Лимиты мощности"
+
+msgid "Preset"
+msgstr "Набор"
+
+msgid "Prevents PCIe devices from entering low-power idle states.\nRecommended if you experience random hangs or unresponsive hardware."
+msgstr "Не даёт устройствам PCIe переходить в режим энергосбережения при простое.\nРекомендуется при случайных зависаниях и сбоях оборудования."
+
+msgid "Primary"
+msgstr "Основной"
+
+msgid "PrintScreen"
+msgstr "Снимок экрана"
+
+msgid "Profile"
+msgstr "Профиль"
+
+msgid "Program or link to open"
+msgstr "Программа или ссылка"
+
+msgid "Prompt Sound"
+msgstr "Звуковые подсказки"
+
+msgid "Quit"
+msgstr "Выход"
+
+msgid "Racing"
+msgstr "Гонки"
+
+msgid "Rainbow"
+msgstr "Радуга"
+
+msgid "Ramp"
+msgstr "Разгон"
+
+msgid "Random"
+msgstr "Случайно"
+
+msgid "React"
+msgstr "Отклик"
+
+msgid "Read Limits"
+msgstr "Считать лимиты"
+
+msgid "Read from Windows"
+msgstr "Данные Windows"
+
+msgid "Read from driver"
+msgstr "Данные драйвера"
+
+msgid "Read from firmware"
+msgstr "Данные прошивки"
+
+msgid "Readings over your game"
+msgstr "Показатели поверх игры"
+
+msgid "Rear Light"
+msgstr "Задняя подсветка"
+
+msgid "Refresh"
+msgstr "Обновить"
+
+msgid "Remove"
+msgstr "Удалить"
+
+msgid "Rename"
+msgstr "Переименовать"
+
+msgid "Repeat (ms)"
+msgstr "Повтор (мс)"
+
+msgid "Reset"
+msgstr "Сброс"
+
+msgid "Resolution"
+msgstr "Разрешение"
+
+msgid "Right Stick Deadzones"
+msgstr "Мёртвые зоны правого стика"
+
+msgid "Right Trigger Deadzones"
+msgstr "Мёртвые зоны правого курка"
+
+msgid "Rog Logo"
+msgstr "Логотип ROG"
+
+msgid "Rotate 180°"
+msgstr "Поворот на 180°"
+
+msgid "Routes laptop screen to dGPU, maximizing FPS"
+msgstr "Подключает экран напрямую к дискретной видеокарте для максимальной частоты кадров"
+
+msgid "Run on Startup"
+msgstr "Автозапуск"
+
+msgid "Running Text"
+msgstr "Бегущая строка"
+
+msgid "Saved, not applied"
+msgstr "Сохранено без применения"
+
+msgid "Saved, not applied yet"
+msgstr "Сохранено, ожидает применения"
+
+msgid "Scaling Quality"
+msgstr "Качество масштабирования"
+
+msgid "Scan device IDs"
+msgstr "Сканировать ID устройств"
+
+msgid "Scenery"
+msgstr "Пейзаж"
+
+msgid "Screen"
+msgstr "Экран"
+
+msgid "Screenpad Brightness Down"
+msgstr "Убавить яркость ScreenPad"
+
+msgid "Screenpad Brightness Up"
+msgstr "Добавить яркость ScreenPad"
+
+msgid "Scrollwheel"
+msgstr "Колесо прокрутки"
+
+msgid "Secondary"
+msgstr "Дополнительный"
+
+msgid "Send"
+msgstr "Отправить"
+
+msgid "Serial"
+msgstr "Серийный номер"
+
+msgid "Sets {0}Hz to save battery, and back when plugged"
+msgstr "От батареи — {0} Гц. При подключении питания частота восстановится"
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Shown in this preset"
+msgstr "Показать в этом наборе"
+
+msgid "Shutdown"
+msgstr "Выключение"
+
+msgid "Sidetone"
+msgstr "Слышимость своего голоса"
+
+msgid "Silent"
+msgstr "Тихий"
+
+msgid "Size"
+msgstr "Размер"
+
+msgid "Sleep"
+msgstr "Сон"
+
+msgid "Sleep animation"
+msgstr "Анимация сна"
+
+msgid "Slow"
+msgstr "Медленно"
+
+msgid "Spectrogram"
+msgstr "Спектрограмма"
+
+msgid "Spectrum"
+msgstr "Спектр"
+
+msgid "Standard"
+msgstr "Стандарт"
+
+msgid "Start"
+msgstr "Запустить"
+
+msgid "Startup and shutdown animation"
+msgstr "Анимация при запуске и выключении"
+
+msgid "Static"
+msgstr "Статичный"
+
+msgid "Stay awake with the lid closed"
+msgstr "Не засыпать при закрытии крышки"
+
+msgid "Stop"
+msgstr "Остановить"
+
+msgid "Stop GPU Applications"
+msgstr "Закрыть приложения GPU"
+
+msgid "Stop NVIDIA services while the GPU is off"
+msgstr "Останавливать службы NVIDIA при отключении GPU"
+
+msgid "Stop all apps using GPU when switching to Eco"
+msgstr "Закрывать все приложения GPU при переходе в «Эко»"
+
+msgid "Stop charging at"
+msgstr "Предел заряда"
+
+msgid "Stop/Start NVIDIA services based on dGPU state"
+msgstr "Управлять службами NVIDIA по состоянию dGPU"
+
+msgid "Stops NVIDIA services when the discrete GPU is disabled\nand restarts them automatically when the GPU is enabled"
+msgstr "Останавливает службы NVIDIA при отключении дискретной видеокарты\nи запускает их при её включении"
+
+msgid "Stops background tasks like Windows Update\nfrom heating up the sleeping laptop and draining the battery."
+msgstr "Не даёт фоновым задачам, включая обновления Windows,\nнагревать ноутбук и расходовать заряд во сне."
+
+msgid "Straight"
+msgstr "Прямая"
+
+msgid "Strobe"
+msgstr "Стробоскоп"
+
+msgid "Switch to Eco on battery and to Standard when plugged in"
+msgstr "От батареи — «Эко», от сети — «Стандарт»"
+
+msgid "Switch to FHD Mode"
+msgstr "Включить FHD"
+
+msgid "Switch to UHD Mode"
+msgstr "Включить UHD"
+
+msgid "Sync with laptop"
+msgstr "Синхронизация с ноутбуком"
+
+msgid "Synchronize with mouse"
+msgstr "Синхронизация с мышью"
+
+msgid "System Default"
+msgstr "Как в Windows"
+
+msgid "Temp Limit"
+msgstr "Лимит температуры"
+
+msgid "Temperature Target"
+msgstr "Целевая температура"
+
+msgid "Temperatures"
+msgstr "Температуры"
+
+msgid "Test Layout"
+msgstr "Проверка раскладки"
+
+msgid "Text"
+msgstr "Текст"
+
+msgid "Thank You"
+msgstr "Спасибо"
+
+msgid "The frame rate needs this app to run as administrator."
+msgstr "Для показа частоты кадров запустите Helper от имени администратора."
+
+msgid "They are closed at once, without saving"
+msgstr "Приложения закроются сразу, без сохранения данных"
+
+msgid "Time Format"
+msgstr "Формат времени"
+
+msgid "Time to hibernate in sleep on battery"
+msgstr "Из сна в гибернацию (от батареи)"
+
+msgid "Toggle Aura"
+msgstr "Переключить Aura"
+
+msgid "Toggle Fn-Lock"
+msgstr "Переключить Fn Lock"
+
+msgid "Toggle Miniled (if supported)"
+msgstr "Переключить Mini LED (если доступно)"
+
+msgid "Toggle Screen"
+msgstr "Переключить экран"
+
+msgid "Toggle Touchpad"
+msgstr "Переключить тачпад"
+
+msgid "Toggle Touchscreen"
+msgstr "Переключить сенсорный экран"
+
+msgid "Toggle overlay"
+msgstr "Показать или скрыть оверлей"
+
+msgid "Touchpad NumberPad"
+msgstr "Цифровой блок тачпада"
+
+msgid "Transmission"
+msgstr "Передача"
+
+msgid "Transparency"
+msgstr "Прозрачность"
+
+msgid "Tray icon by performance mode"
+msgstr "Значок в трее по режиму работы"
+
+msgid "Treat a USB-C charger as battery"
+msgstr "Считать питание по USB-C работой от батареи"
+
+msgid "Turbo"
+msgstr "Турбо"
+
+msgid "Turn off when idle, on battery"
+msgstr "Гасить при простое (от батареи)"
+
+msgid "Turn off when idle, plugged in"
+msgstr "Гасить при простое (от сети)"
+
+msgid "Turned off"
+msgstr "Выключено"
+
+msgid "Ultimate"
+msgstr "Максимум"
+
+msgid "Underglow"
+msgstr "Нижняя подсветка"
+
+msgid "Undervolt"
+msgstr "Снижение напряжения"
+
+msgid "Undervolting"
+msgstr "Снижение напряжения"
+
+msgid "Undervolting is an experimental and risky feature. If applied values are too low for your hardware, it can become unstable, shut down or cause data corruption. If you want to try - start from small values first, click Apply and test what works for you."
+msgstr "Снижение напряжения — экспериментальная функция. Слишком низкое напряжение может вызвать сбои, выключение ноутбука и повреждение данных. Начните с небольшого изменения, нажмите «Применить» и проверьте стабильность системы."
+
+msgid "Undo"
+msgstr "Отменить"
+
+msgid "Update Available"
+msgstr "Доступно обновление"
+
+msgid "Updated"
+msgstr "Обновлено"
+
+msgid "Updates"
+msgstr "Обновления"
+
+msgid "Use this curve"
+msgstr "Использовать эту кривую"
+
+msgid "Value"
+msgstr "Значение"
+
+msgid "Version"
+msgstr "Версия"
+
+msgid "Very High"
+msgstr "Очень высокая"
+
+msgid "Very Low"
+msgstr "Очень низкая"
+
+msgid "Vibration"
+msgstr "Вибрация"
+
+msgid "Vibration Strength"
+msgstr "Сила вибрации"
+
+msgid "Visual Mode"
+msgstr "Изображение"
+
+msgid "Visual Modes are not available when HDR or ACM is active"
+msgstr "Режимы изображения недоступны при включённых HDR или ACM"
+
+msgid "Visual Modes are not available when laptop screen is off"
+msgstr "Режимы изображения недоступны, пока экран ноутбука выключен"
+
+msgid "Visualizer Mode"
+msgstr "Визуализация"
+
+msgid "Vivid"
+msgstr "Яркий"
+
+msgid "Voice Prompt Language"
+msgstr "Язык голосовых подсказок"
+
+msgid "Volume Down"
+msgstr "Тише"
+
+msgid "Volume Mute"
+msgstr "Выключить звук"
+
+msgid "Volume Up"
+msgstr "Громче"
+
+msgid "Warm"
+msgstr "Тёплый +1"
+
+msgid "Warmer"
+msgstr "Тёплый +2"
+
+msgid "Warmest"
+msgstr "Тёплый +3"
+
+msgid "Windows Power Mode"
+msgstr "Режим питания Windows"
+
+msgid "Windows and firmware"
+msgstr "Windows и прошивка"
+
+msgid "Windows power mode"
+msgstr "Режим питания Windows"
+
+msgid "Writes are locked"
+msgstr "Запись заблокирована"
+
+msgid "XG Mobile fan curve"
+msgstr "Кривая вентилятора XG Mobile"
+
+msgid "XG Mobile light"
+msgstr "Подсветка XG Mobile"
+
+msgid "XGMobile toggle works only in Standard mode"
+msgstr "XG Mobile доступен только в режиме «Стандарт»"
+
+msgid "Yes"
+msgstr "Да"
+
+msgid "Zone Mode"
+msgstr "Режим зон"
+
+msgid "Zoom"
+msgstr "Масштаб"
+
+msgid "dGPU exclusive"
+msgstr "Только dGPU"
+
+msgid "iGPU only"
+msgstr "Только iGPU"
+
+msgid "min"
+msgstr "мин"
+
+msgid "s"
+msgstr "с"
+
+msgid "sec"
+msgstr "с"
+
+msgid "{0} to {1}"
+msgstr "{0} → {1}"
+
+msgid "{0}Hz refresh rate to save battery"
+msgstr "{0} Гц для экономии заряда"
+
+msgid "•  Ctrl + Shift + Alt + O - Toggle overlay\n•  Ctrl + Shift + Alt + Mouse Drag - Move overlay\n•  Ctrl + Shift + Alt + Mouse Click - Switch mode\n•  Ctrl + Shift + Alt + Wheel - Resize overlay\n•  Ctrl + Shift + Alt + Wheel Click - Reset size"
+msgstr "•  Ctrl + Shift + Alt + O — показать или скрыть оверлей\n•  Ctrl + Shift + Alt + перетаскивание — переместить\n•  Ctrl + Shift + Alt + щелчок — сменить режим\n•  Ctrl + Shift + Alt + прокрутка — изменить размер\n•  Ctrl + Shift + Alt + нажатие колеса — сбросить размер"
+
+msgctxt "Matrix"
+msgid "Medium"
+msgstr "Средняя"
+
+msgctxt "Matrix"
+msgid "Off"
+msgstr "Выкл."
+
+msgctxt "Overlay"
+msgid "Complete"
+msgstr "Подробный"
+
+msgctxt "Overlay"
+msgid "Full"
+msgstr "Полный"
+
+msgctxt "Overlay"
+msgid "Inline"
+msgstr "В строку"
+
+msgctxt "Overlay"
+msgid "Light"
+msgstr "Лёгкий"
+
+msgctxt "Performance"
+msgid "Mode"
+msgstr "Режим"
+
+msgctxt "Slash"
+msgid "Start"
+msgstr "Запуск"
+
+msgctxt "Slash"
+msgid "Static"
+msgstr "Статично"
+
+msgctxt "clocks"
+msgid "Clocks"
+msgstr "Частоты"
+
+msgctxt "clocks"
+msgid "Memory"
+msgstr "Память"
+
+msgctxt "extras"
+msgid "Boost"
+msgstr "Ускорение"
+
+msgctxt "extras"
+msgid "CPU max"
+msgstr "Макс. CPU"
+
+msgctxt "extras"
+msgid "Cross load"
+msgstr "Совм. нагрузка"
+
+msgctxt "extras"
+msgid "Down"
+msgstr "Вниз"
+
+msgctxt "extras"
+msgid "GPU to CPU"
+msgstr "GPU → CPU"
+
+msgctxt "extras"
+msgid "Power"
+msgstr "Мощность"
+
+msgctxt "extras"
+msgid "Target"
+msgstr "Цель"
+
+msgctxt "extras"
+msgid "Up"
+msgstr "Вверх"
+
+msgctxt "fan"
+msgid "Mid"
+msgstr "Центр"
+
+msgctxt "light"
+msgid "Ambient"
+msgstr "Адаптивная"
+
+msgctxt "light"
+msgid "Audio Pulse"
+msgstr "Пульс музыки"
+
+msgctxt "light"
+msgid "Audio Spectrum"
+msgstr "Спектр звука"
+
+msgctxt "light"
+msgid "Custom"
+msgstr "Своя"
+
+msgctxt "light"
+msgid "Flash"
+msgstr "Вспышка"
+
+msgctxt "light"
+msgid "Gradient"
+msgstr "Градиент"
+
+msgctxt "light"
+msgid "Heatmap"
+msgstr "Тепловая карта"
+
+msgctxt "light"
+msgid "Highlight"
+msgstr "Выделение"
+
+msgctxt "light"
+msgid "Laser"
+msgstr "Лазер"
+
+msgctxt "light"
+msgid "Rain"
+msgstr "Дождь"
+
+msgctxt "light"
+msgid "Ripple"
+msgstr "Рябь"
+
+msgctxt "light"
+msgid "Star"
+msgstr "Звезда"
+
+msgctxt "light"
+msgid "Zone Test"
+msgstr "Тест зон"
+
+msgctxt "power mode"
+msgid "Balanced"
+msgstr "Баланс"
+
+msgctxt "power mode"
+msgid "Performance"
+msgstr "Производительность"

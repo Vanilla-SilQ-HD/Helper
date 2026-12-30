@@ -388,7 +388,7 @@ export global Words {
             @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
             @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open Helper window"), @tr("Custom"), @tr("Toggle overlay"),
             @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
-            "Controller Mode", "--------------",
+            @tr("Controller Mode"), "--------------",
         ] : kind == 2 ? [
             @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
             @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
@@ -413,8 +413,8 @@ export global Words {
     }
     // 次序与 `visual_modes` 相同。
     pure public function visual-modes(vivo: bool) -> [string] {
-        vivo ? [@tr("Default"), "Vivid", @tr("Manual"), @tr("Eyecare"), "E-Reading"]
-            : [@tr("Default"), @tr("Racing"), @tr("Scenery"), "RTS/RPG", "FPS", @tr("Cinema"), "Vivid", @tr("Eyecare"), "E-Reading", @tr("Disabled")]
+        vivo ? [@tr("Default"), @tr("Vivid"), @tr("Manual"), @tr("Eyecare"), @tr("E-Reading")]
+            : [@tr("Default"), @tr("Racing"), @tr("Scenery"), "RTS/RPG", "FPS", @tr("Cinema"), @tr("Vivid"), @tr("Eyecare"), @tr("E-Reading"), @tr("Disabled")]
     }
     pure public function miniled(level: int) -> string {
         level == 0 ? @tr("One Zone") : level == 1 ? @tr("Multi Zone") : @tr("Multi Zone Strong")
@@ -429,7 +429,7 @@ export global Words {
         id == "no-overdrive" ? @tr("Disable screen overdrive")
             : id == "elmb" ? @tr("Extreme Low Motion Blur")
             : id == "status-led" ? @tr("LED Status Indicators")
-            : id == "number-pad" ? "Touchpad NumberPad"
+            : id == "number-pad" ? @tr("Touchpad NumberPad")
             : id == "keystone" ? @tr("Keystone Sound")
             : id == "ambient" ? @tr("Ambient light sensor")
             : id == "optimal-brightness" ? @tr("Optimal Display Brightness")
@@ -458,7 +458,7 @@ export global Words {
     pure public function extra(id: int) -> string {
         id == 0 ? @tr("GPU Power") : id == 1 ? @tr("Dynamic Boost") : id == 2 ? @tr("Temperature Target")
             : id == 3 ? @tr("Cross Loading Processor Power") : id == 4 ? @tr("GPU to CPU Dynamic Boost") : id == 5 ? @tr("CPU Temperature Limit")
-            : id == 6 ? "fPPT (CPU short boost)" : id == 7 ? @tr("Hysteresis Up") : @tr("Hysteresis Down")
+            : id == 6 ? "fPPT (" + @tr("CPU short boost") + ")" : id == 7 ? @tr("Hysteresis Up") : @tr("Hysteresis Down")
     }
     // 新版介面的一栏较窄，上方已有分组标题。
     pure public function brief(id: int) -> string {
@@ -469,7 +469,7 @@ export global Words {
     // 外设设置里的固定文字，原文与 G-Helper 相同。
     // 灯板或灯条正在显示的画面。
     pure public function matrix-modes(slash: bool) -> [string] {
-        slash ? [@tr("Bounce"), @tr("Slash"), @tr("Loading"), @tr("Bit Stream"), @tr("Transmission"), @tr("Flow"), @tr("Flux"), @tr("Phantom"), @tr("Spectrum"), @tr("Hazard"), @tr("Interfacing"), @tr("Ramp"), @tr("Game Over"), @tr("Slash" => "Start"), @tr("Buzzer"), @tr("Slash" => "Static"), "FX1", "FX2", "FX3", @tr("Battery Level"), @tr("Audio"), "Dark"]
+        slash ? [@tr("Bounce"), @tr("Slash"), @tr("Loading"), @tr("Bit Stream"), @tr("Transmission"), @tr("Flow"), @tr("Flux"), @tr("Phantom"), @tr("Spectrum"), @tr("Hazard"), @tr("Interfacing"), @tr("Ramp"), @tr("Game Over"), @tr("Slash" => "Start"), @tr("Buzzer"), @tr("Slash" => "Static"), "FX1", "FX2", "FX3", @tr("Battery Level"), @tr("Audio"), @tr("Dark")]
             : [@tr("Binary Banner"), @tr("Rog Logo"), @tr("Picture"), @tr("Clock"), @tr("Audio"), @tr("Text")]
     }
     pure public function text(name: string) -> string {

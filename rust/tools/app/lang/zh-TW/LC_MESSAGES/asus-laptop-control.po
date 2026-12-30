@@ -16,6 +16,9 @@ msgstr "ASUS 背景服務"
 msgid "Acceleration"
 msgstr "滑鼠加速"
 
+msgid "Action"
+msgstr "動作"
+
 msgid "Adaptive ANC"
 msgstr "自適應 ANC"
 
@@ -244,8 +247,20 @@ msgstr "CPU 溫度上限"
 msgid "CPU Temperature Limit"
 msgstr "CPU 溫度上限"
 
+msgid "CPU fan curve"
+msgstr "CPU 風扇曲線"
+
+msgid "CPU long boost"
+msgstr "CPU 長時加速"
+
 msgid "CPU power limit"
 msgstr "CPU 功耗上限"
+
+msgid "CPU short boost"
+msgstr "CPU 短時加速"
+
+msgid "CPU sustained"
+msgstr "CPU 持續功耗"
 
 msgid "CPU temperature and undervolt"
 msgstr "CPU 溫度與降壓"
@@ -334,6 +349,9 @@ msgstr "對比"
 msgid "Controller"
 msgstr "控制器"
 
+msgid "Controller Mode"
+msgstr "控制器模式"
+
 msgid "Core"
 msgstr "核心"
 
@@ -357,6 +375,9 @@ msgstr "自定義設置"
 
 msgid "Custom modes"
 msgstr "自訂模式"
+
+msgid "Dark"
+msgstr "關閉燈光"
 
 msgid "Date Format"
 msgstr "日期格式"
@@ -427,11 +448,17 @@ msgstr "驅動程式與軟體"
 msgid "Dynamic Boost"
 msgstr "動態加速 (Dynamic Boost)"
 
+msgid "E-Reading"
+msgstr "閱讀"
+
 msgid "Each change is written at once, listed here, and can be undone."
 msgstr "改動會立刻寫入並列在這裡，可以復原。"
 
 msgid "Eco"
 msgstr "節能模式"
+
+msgid "Ecores"
+msgstr "E 核心"
 
 msgid "Efficiency"
 msgstr "省電"
@@ -450,6 +477,9 @@ msgstr "啟用"
 
 msgid "Enables dGPU for standard use"
 msgstr "自動切換獨立顯卡以及整合式顯卡 (MS-Hybrid)"
+
+msgid "Energy Saver"
+msgstr "節能模式"
 
 msgid "Energy Settings"
 msgstr "電源設定"
@@ -544,6 +574,9 @@ msgstr "顯卡設定"
 msgid "GPU clocks"
 msgstr "GPU 時脈"
 
+msgid "GPU fan curve"
+msgstr "GPU 風扇曲線"
+
 msgid "GPU to CPU Dynamic Boost"
 msgstr "GPU 轉給 CPU 的動態加速"
 
@@ -552,6 +585,9 @@ msgstr "GPU：{0}  風扇：{1}"
 
 msgid "Game Over"
 msgstr "遊戲結束"
+
+msgid "Gamut"
+msgstr "色域"
 
 msgid "HDR Color Control"
 msgstr "HDR 色彩控制"
@@ -630,6 +666,9 @@ msgstr "LED狀態指示器"
 
 msgid "Labels"
 msgstr "標籤"
+
+msgid "Language"
+msgstr "語言"
 
 msgid "Laptop Backlight"
 msgstr "背光"
@@ -723,6 +762,9 @@ msgstr "中間風扇設定檔"
 
 msgid "Mid Fan: {0}"
 msgstr "中間風扇：{0}"
+
+msgid "Mid fan curve"
+msgstr "中間風扇曲線"
 
 msgid "Minimum"
 msgstr "下限"
@@ -852,6 +894,9 @@ msgstr "效能監控"
 
 msgid "Overlay only in games"
 msgstr "只在遊戲中顯示"
+
+msgid "Pcores"
+msgstr "P 核心"
 
 msgid "Performance"
 msgstr "性能設定"
@@ -1171,6 +1216,9 @@ msgstr "切換螢幕觸控"
 msgid "Toggle overlay"
 msgstr "切換浮層"
 
+msgid "Touchpad NumberPad"
+msgstr "觸控板數字鍵盤"
+
 msgid "Transmission"
 msgstr "傳遞"
 
@@ -1255,6 +1303,9 @@ msgstr "筆電螢幕闔上時不支援色域模式"
 msgid "Visualizer Mode"
 msgstr "視覺化模式"
 
+msgid "Vivid"
+msgstr "鮮豔"
+
 msgid "Voice Prompt Language"
 msgstr "語音提示語言"
 
@@ -1288,6 +1339,9 @@ msgstr "Windows 電源模式"
 msgid "Writes are locked"
 msgstr "已鎖定寫入"
 
+msgid "XG Mobile fan curve"
+msgstr "XG Mobile 風扇曲線"
+
 msgid "XG Mobile light"
 msgstr "XG Mobile 燈光"
 
@@ -1311,6 +1365,15 @@ msgstr "內顯 + 獨顯"
 
 msgid "iGPU only"
 msgstr "僅限內顯"
+
+msgid "min"
+msgstr "分"
+
+msgid "s"
+msgstr "秒"
+
+msgid "sec"
+msgstr "秒"
 
 msgid "{0} to {1}"
 msgstr "{0} 改為 {1}"
@@ -1396,6 +1459,10 @@ msgstr "溫度目標"
 msgctxt "extras"
 msgid "Up"
 msgstr "升速"
+
+msgctxt "fan"
+msgid "Mid"
+msgstr "中間"
 
 msgctxt "light"
 msgid "Ambient"

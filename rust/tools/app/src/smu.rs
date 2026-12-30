@@ -183,7 +183,8 @@ impl Smu {
         Err(t!(
             "The CPU refused the change (code {code:02X}).",
             "CPU 拒絕了這項改動（代碼 {code:02X}）。",
-            "CPU 拒绝了这项改动（代码 {code:02X}）。"
+            "CPU 拒绝了这项改动（代码 {code:02X}）。",
+            "Процессор отклонил изменение (код {code:02X})."
         ))
     }
 

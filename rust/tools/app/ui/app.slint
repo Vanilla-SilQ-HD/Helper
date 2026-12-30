@@ -79,6 +79,9 @@ export component Tray inherits SystemTrayIcon {
     in property <bool> overlay;
     in property <bool> overlay-games;
     in property <string> summary;
+    in property <[string]> languages;
+    in property <int> language: -1;
+    callback choose-language(int);
     callback open();
     callback act(string, int);
     callback look(string);
@@ -113,6 +116,17 @@ export component Tray inherits SystemTrayIcon {
         MenuItem { title: @tr("Overlay"); checkable: true; checked: root.overlay; activated => { root.act("overlay", root.overlay ? 0 : 1); } }
         MenuItem { title: @tr("Overlay only in games"); checkable: true; checked: root.overlay-games; enabled: root.overlay; activated => { root.act("overlay-games", root.overlay-games ? 0 : 1); } }
         MenuItem { title: @tr("Classic view"); checkable: true; checked: root.classic; activated => { root.look(root.classic ? "modern" : "classic"); } }
+        Menu {
+            title: @tr("Language");
+            MenuItem { title: @tr("System Default"); checkable: true; checked: root.language == -1; activated => { root.choose-language(-1); } }
+            MenuSeparator { }
+            for name[i] in root.languages: MenuItem {
+                title: name;
+                checkable: true;
+                checked: root.language == i;
+                activated => { root.choose-language(i); }
+            }
+        }
         MenuItem { title: @tr("Open"); activated => { root.open(); } }
         MenuItem { title: @tr("Quit"); activated => { root.quit(); } }
     }

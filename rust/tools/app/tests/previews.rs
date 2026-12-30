@@ -87,8 +87,24 @@ impl WindowAdapter for Canvas {
     }
 
     fn update_window_properties(&self, properties: WindowProperties<'_>) {
+        let limits = properties.layout_constraints();
         if self.size.get().width == 0 {
-            self.set_size(properties.layout_constraints().preferred.into());
+            self.set_size(limits.preferred.into());
+            return;
+        }
+        // As in winit, keep a user resize unless the new layout requires a different size.
+        let scale = self.window.scale_factor();
+        let mut size = self.size.get().to_logical(scale);
+        if let Some(min) = limits.min {
+            size.width = size.width.max(min.width);
+            size.height = size.height.max(min.height);
+        }
+        if let Some(max) = limits.max {
+            size.width = size.width.min(max.width);
+            size.height = size.height.min(max.height);
+        }
+        if size.to_physical(scale) != self.size.get() {
+            self.set_size(size.into());
         }
     }
 }
@@ -761,6 +777,106 @@ fn a_wide_translated_panel_leaves_a_scrollable_side_window() {
     assert!(mode.min_x() >= 0. && mode.max_x() <= 280., "{mode:?}");
     assert!(mode.min_y() >= 0. && mode.max_y() <= 365., "{mode:?}");
     assert!(desk.calls.borrow().is_empty());
+}
+
+#[test]
+fn russian_labels_fit_after_switching_languages_on_an_ultrawide_screen() {
+    use AccessibleRole::{Button, Combobox};
+    use i_slint_core::items::{ComplexText, SimpleText};
+    use i_slint_core::layout::Orientation;
+
+    // The accessible name of a combo box can be intact even when its visible text is elided.
+    fn check_label(item: &ItemRc, label: &str) -> bool {
+        let text = item
+            .downcast::<ComplexText>()
+            .map(|t| t.as_pin_ref().text())
+            .or_else(|| item.downcast::<SimpleText>().map(|t| t.as_pin_ref().text()));
+        if text.as_deref() == Some(label) && item.is_visible() {
+            let size = item.geometry().size;
+            let adapter = item.window_adapter().unwrap();
+            let measure = |axis, width| {
+                item.borrow()
+                    .as_ref()
+                    .layout_info(axis, width, &adapter, item)
+                    .preferred
+            };
+            let width = measure(Orientation::Horizontal, -1.);
+            let height = measure(Orientation::Vertical, size.width);
+            assert!(
+                width <= size.width + 1. && height <= size.height + 1.,
+                "{label}: needs {width}×{height}, got {size:?}"
+            );
+            return true;
+        }
+        let mut child = item.first_child();
+        while let Some(node) = child {
+            if check_label(&node, label) {
+                return true;
+            }
+            child = node.next_sibling();
+        }
+        false
+    }
+
+    slint::platform::set_platform(Box::new(Memory)).unwrap();
+    let cases = [
+        ("PreviewTufPanel", "Нейтральный", Button, "Выход", "Quit"),
+        (
+            "PreviewTufPower",
+            "Игровой режим с внешним монитором",
+            Combobox,
+            "Режим питания Windows",
+            "Windows power mode",
+        ),
+        (
+            "PreviewExtraDebug",
+            "Отправить",
+            Button,
+            "Запустить",
+            "Start",
+        ),
+        ("PreviewColorExtra", "Полоса", Button, "Запустить", "Start"),
+    ];
+    let compiled = compile(&root(), &cases.map(|(name, ..)| name));
+    for (name, label, role, last, english) in cases {
+        for scale in [1., 1.25, 1.5, 2., 2.5, 3., 4.] {
+            let page = compiled.component(name).unwrap().create().unwrap();
+            set_screen(&page, scale, 5120. / scale - 20., 1440. / scale - 84.);
+            let desk = Desk::show(page, true);
+            slint::select_bundled_translation("ru").unwrap();
+            desk.input(&Input::Wait(500));
+            desk.picture();
+            let window = desk.page.window();
+            let root = ItemRc::new_root(WindowInner::from_pub(window).component());
+            // At high DPI the label can start below the visible part of the scroll view.
+            let mut found = check_label(&root, label);
+            for _ in 0..16 {
+                if found {
+                    break;
+                }
+                desk.input(&Input::Wheel((15., 25.), -2.));
+                desk.input(&Input::Wait(500));
+                found = check_label(&root, label);
+            }
+            assert!(found, "{name} {scale}: missing {label}");
+            desk.input(&Input::Wheel((15., 25.), -40.));
+            desk.input(&Input::Wait(500));
+            let area = desk.bounds(role, last);
+            let size = window.size().to_logical(scale);
+            assert!(
+                area.min_y() >= 0.
+                    && area.max_y() <= size.height + 1.
+                    && area.min_x() >= 0.
+                    && area.max_x() <= size.width + 1.,
+                "{name} {scale} {size:?}: {area:?}"
+            );
+            slint::select_bundled_translation("en").unwrap();
+            desk.input(&Input::Wait(500));
+            desk.bounds(role, english);
+            assert!(desk.calls.borrow().is_empty(), "{name} {scale}");
+        }
+    }
+    assert!(MESSAGES.take().is_empty());
 }
 
 #[test]

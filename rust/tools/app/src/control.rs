@@ -427,13 +427,15 @@ impl Control {
             WriteError::IndirectReadbackUnobservable(reason) => t!(
                 "Nothing was written, because the result could not be checked: {reason}",
                 "沒有寫入，因為無法判斷結果：{reason}",
-                "没有写入，因为无法判断结果：{reason}"
+                "没有写入，因为无法判断结果：{reason}",
+                "Не удалось проверить результат ({reason}). Изменения не записаны."
             ),
             WriteError::FanCurvesUnsupported => curves_unsupported(),
             WriteError::RollbackFailed(reason) => t!(
                 "The previous value could not be written back ({reason}). Writing stays locked until this app restarts.",
                 "無法寫回先前的值（{reason}）。在重新啟動本程式之前，不能再寫入。",
-                "无法写回先前的值（{reason}）。在重新启动本程序之前，不能再写入。"
+                "无法写回先前的值（{reason}）。在重新启动本程序之前，不能再写入。",
+                "Не удалось восстановить прежнее значение ({reason}). Запись заблокирована до перезапуска Helper."
             ),
             _ => error.to_string(),
         }
@@ -1156,7 +1158,8 @@ impl Control {
                 t!(
                     "{reason}. The previous value was written back.",
                     "{reason}。已寫回先前的值。",
-                    "{reason}。已写回先前的值。"
+                    "{reason}。已写回先前的值。",
+                    "{reason}. Прежнее значение восстановлено."
                 )
             }
             Err(error) => self.write_error(&WriteError::RollbackFailed(error)),
@@ -1617,7 +1620,8 @@ fn tuning_proof(control: &Control) -> String {
     t!(
         "Undervolt {steps}, limit {limit} °C",
         "降壓 {steps}，上限 {limit} °C",
-        "降压 {steps}，上限 {limit} °C"
+        "降压 {steps}，上限 {limit} °C",
+        "Снижение напряжения на {steps}, предел {limit} °C"
     )
 }
 
@@ -1738,7 +1742,8 @@ fn plan_setting(plan: PlanSetting, requested: (u32, u32)) -> Result<Proposal, St
             t!(
                 "after {minutes} min",
                 "{minutes} 分鐘後",
-                "{minutes} 分钟后"
+                "{minutes} 分钟后",
+                "через {minutes} мин"
             )
         }
         (PlanSetting::LidAction, 0) => t!("does nothing", "不動作", "不动作"),
@@ -1764,7 +1769,8 @@ fn plan_setting(plan: PlanSetting, requested: (u32, u32)) -> Result<Proposal, St
             t!(
                 "{ac} plugged in, {dc} on battery",
                 "接電源{ac}，電池{dc}",
-                "接电源{ac}，电池{dc}"
+                "接电源{ac}，电池{dc}",
+                "от сети — {ac}, от батареи — {dc}"
             )
         }
     };
@@ -1809,7 +1815,8 @@ fn range_error(minimum: i32, maximum: i32) -> String {
     t!(
         "Enter a value from {minimum} to {maximum}.",
         "請輸入 {minimum} 至 {maximum} 之間的值。",
-        "请输入 {minimum} 至 {maximum} 之间的值。"
+        "请输入 {minimum} 至 {maximum} 之间的值。",
+        "Введите значение от {minimum} до {maximum}."
     )
 }
 
@@ -1997,7 +2004,8 @@ fn foreign_writer_block() -> Option<String> {
         Ok(Some(found)) => Some(t!(
             "{found} is running and changes the same settings. Close it first.",
             "{found} 正在執行，會變更相同的設定。請先關閉它。",
-            "{found} 正在运行，会更改相同的设置。请先关闭它。"
+            "{found} 正在运行，会更改相同的设置。请先关闭它。",
+            "Приложение {found} меняет те же настройки. Сначала закройте его."
         )),
         Err(error) => Some(error.to_string()),
     }

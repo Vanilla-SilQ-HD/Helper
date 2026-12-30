@@ -302,7 +302,8 @@ impl Control {
             return Err(crate::t!(
                 "The CPU reports {found} °C instead of {limit} °C.",
                 "CPU 回報的是 {found} °C，不是 {limit} °C。",
-                "CPU 报告的是 {found} °C，不是 {limit} °C。"
+                "CPU 报告的是 {found} °C，不是 {limit} °C。",
+                "Процессор сообщает {found} °C вместо {limit} °C."
             ));
         }
         self.known().temperature_limit = limit;

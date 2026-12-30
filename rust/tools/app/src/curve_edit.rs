@@ -142,7 +142,8 @@ pub fn check(curve: &[u8; 16]) -> Result<(), String> {
         return Err(t!(
             "a point is outside {MIN_TEMP} to {MAX_TEMP} °C",
             "有控制點超出 {MIN_TEMP} 至 {MAX_TEMP} °C",
-            "有控制点超出 {MIN_TEMP} 至 {MAX_TEMP} °C"
+            "有控制点超出 {MIN_TEMP} 至 {MAX_TEMP} °C",
+            "температура точки вне диапазона от {MIN_TEMP} до {MAX_TEMP} °C"
         ));
     }
     if !temps.windows(2).all(|pair| pair[0] < pair[1]) {
@@ -170,7 +171,8 @@ pub fn check(curve: &[u8; 16]) -> Result<(), String> {
         return Err(t!(
             "the last point is below {MIN_TOP_PERCENT}%",
             "最後一點低於 {MIN_TOP_PERCENT}%",
-            "最后一点低于 {MIN_TOP_PERCENT}%"
+            "最后一点低于 {MIN_TOP_PERCENT}%",
+            "последняя точка ниже {MIN_TOP_PERCENT}%"
         ));
     }
     Ok(())

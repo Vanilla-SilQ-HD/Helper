@@ -134,7 +134,8 @@ fn register(task: &str, xml: &str) -> Result<(), String> {
         t!(
             "Can't create a start up task. Try running Task Scheduler by hand and manually deleting {task} task if it exists there.",
             "無法建立開機工作。請自行開啟工作排程器，刪除其中的 {task} 工作。",
-            "无法创建开机任务。请自行打开任务计划程序，删除其中的 {task} 任务。"
+            "无法创建开机任务。请自行打开任务计划程序，删除其中的 {task} 任务。",
+            "Не удалось настроить автозапуск. Откройте планировщик заданий и удалите задание «{task}», если оно есть."
         )
     })
 }
@@ -236,7 +237,8 @@ pub fn set(enabled: bool, administrator: bool) -> Result<bool, SettingError> {
                         t!(
                             "Can't remove task. Try running Task Scheduler by hand and manually deleting {TASK} task if it exists there.",
                             "無法移除工作。請自行開啟工作排程器，刪除其中的 {TASK} 工作。",
-                            "无法移除任务。请自行打开任务计划程序，删除其中的 {TASK} 任务。"
+                            "无法移除任务。请自行打开任务计划程序，删除其中的 {TASK} 任务。",
+                            "Не удалось удалить задание. Откройте планировщик заданий и удалите «{TASK}», если оно есть."
                         )
                     })
             }

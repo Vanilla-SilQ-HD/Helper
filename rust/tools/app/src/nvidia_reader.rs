@@ -548,7 +548,8 @@ impl NvidiaClocks {
             t!(
                 "The NVIDIA GPU is asleep. Start a program that uses it, then try again. ({error})",
                 "NVIDIA 顯示卡正在休眠。請先啟動會用到它的程式，再試一次。（{error}）",
-                "NVIDIA 显卡正在休眠。请先启动会用到它的程序，再试一次。（{error}）"
+                "NVIDIA 显卡正在休眠。请先启动会用到它的程序，再试一次。（{error}）",
+                "Видеокарта NVIDIA в спящем режиме. Запустите приложение, которое её использует, и повторите попытку. ({error})"
             )
         })
     }

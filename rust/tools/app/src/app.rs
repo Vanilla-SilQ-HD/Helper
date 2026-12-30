@@ -217,6 +217,7 @@ struct Core {
     screenpad_timer: slint::Timer,
     /// 现在的能效核和性能核在列表中的序号。
     cores: (i32, i32),
+    core_limits: Option<asus_planner::extra::CoreLimits>,
     /// 可选的色域；没有色彩配置时为空，画面设置随之隐藏。
     gamuts: Vec<(i32, &'static str)>,
     /// 没有色彩配置，但 ASUS 网站上有这个机型的。
@@ -406,7 +407,7 @@ pub fn run() -> Result<(), String> {
         &model,
         [prefs.fan_max[0], prefs.fan_max[1], prefs.fan_max_mid],
     );
-    connect_tray(&tray);
+    connect_tray(&tray, prefs.language.as_deref());
     // `start_count`：`AppConfig.Get` 没有值时是 -1。
     let count = |name| control.option(name).unwrap_or(-1);
     let donate = Donate {
@@ -437,6 +438,7 @@ pub fn run() -> Result<(), String> {
         dimming_timer: slint::Timer::default(),
         screenpad_timer: slint::Timer::default(),
         cores: (0, 0),
+        core_limits: None,
         gamuts: Vec::new(),
         color_profiles: false,
         energy_saver: false,
@@ -713,6 +715,8 @@ fn select_translation(locale: &str) {
             return;
         }
     }
+    // Switching back to an unsupported Windows language should restore English.
+    let _ = slint::select_bundled_translation("en");
 }
 
 /// 按 `sensor_wait` 的间隔读传感器；为 0 时停在这里等请求。
@@ -951,7 +955,17 @@ fn connect_overlay(window: &ui::Overlay) {
     });
 }
 
-fn connect_tray(tray: &Tray) {
+fn connect_tray(tray: &Tray, language: Option<&str>) {
+    let names = crate::text::LANGUAGES
+        .iter()
+        .map(|&(_, name)| SharedString::from(name))
+        .collect::<Vec<_>>();
+    tray.set_languages(ModelRc::from(names.as_slice()));
+    tray.set_language(crate::text::menu_index(language));
+    tray.on_choose_language(|index| {
+        // Change the menu labels after Windows has closed the active menu.
+        post(move |core| core.choose_language(index));
+    });
     tray.on_open(|| {
         with(Core::toggle_main);
     });
@@ -967,6 +981,32 @@ fn connect_tray(tray: &Tray) {
 }
 
 impl Core {
+    fn choose_language(&mut self, index: i32) {
+        let language = match index {
+            -1 => None,
+            i => {
+                let Some(&(code, _)) = crate::text::LANGUAGES.get(i as usize) else {
+                    return;
+                };
+                Some(code.to_owned())
+            }
+        };
+        let locale = language.clone().unwrap_or_else(ui_locale);
+        self.prefs.language = language;
+        self.save_prefs();
+        crate::text::select(&locale);
+        select_translation(&locale);
+        set_han_fallback(&locale);
+        self.font = interface_font(&locale);
+        self.tray.set_language(index);
+        // Rebuild native labels from the last readings without polling the firmware.
+        self.show_core_counts();
+        if let Some(snapshot) = &self.snapshot {
+            self.show_readings(snapshot);
+        }
+        self.push();
+    }
+
     /// 建窗口时接一次：列表共用，回调带上来源窗口。
     fn connect<W>(&self, window: &W, view: View)
     where
@@ -1596,6 +1636,17 @@ impl Core {
         }
     }
 
+    fn show_readings(&self, snapshot: &Snapshot) {
+        let readings = snapshot
+            .readings(&self.gadgets.batteries())
+            .into_iter()
+            .map(|(name, value)| Reading {
+                name: name.into(),
+                value: value.into(),
+            });
+        update(&self.lists.readings, readings.collect());
+    }
+
     fn receive(&mut self, snapshot: Snapshot) {
         self.raise_fan_max(&snapshot.sensors);
         self.update_gpu_power();
@@ -1631,14 +1682,7 @@ impl Core {
                 }
             }
         }
-        let readings = snapshot
-            .readings(&self.gadgets.batteries())
-            .into_iter()
-            .map(|(name, value)| Reading {
-                name: name.into(),
-                value: value.into(),
-            });
-        update(&self.lists.readings, readings.collect());
+        self.show_readings(&snapshot);
         // `GetFanFloor`：30 至 100 °C 每 10 °C 一个百分比。
         for (fan, floor) in snapshot.settings.fan_floors.iter().enumerate() {
             let floor = floor.iter().flatten().zip(3..);
@@ -2217,7 +2261,8 @@ impl Core {
             status.note = t!(
                 "{found} is running. It changes the same settings, so writing here is blocked until you close it.",
                 "{found} 正在執行，會變更相同的設定。關閉它之後才能在這裡寫入。",
-                "{found} 正在运行，会更改相同的设置。关闭它之后才能在这里写入。"
+                "{found} 正在运行，会更改相同的设置。关闭它之后才能在这里写入。",
+                "Приложение {found} меняет те же настройки. Запись заблокирована, пока вы его не закроете."
             )
             .into();
         }
@@ -2961,7 +3006,8 @@ impl Core {
         self.toast(t!(
             "{what}: not applied, see the log",
             "{what}：沒有套用成功，詳見日誌",
-            "{what}：没有套用成功，详见日志"
+            "{what}：没有套用成功，详见日志",
+            "{what} — изменения не применены. Подробности в журнале"
         ));
     }
 

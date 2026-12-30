@@ -50,7 +50,9 @@ fn rows(options: &Options) -> [Vec<OptionRow>; 2] {
 }
 
 fn range(from: i32, to: i32, unit: &str) -> Vec<SharedString> {
-    (from..=to).map(|n| format!("{n} {unit}").into()).collect()
+    (from..=to)
+        .map(|n| crate::t!("{n} {unit}", "{n} {unit}", "{n} {unit}", "{unit}: {n}").into())
+        .collect()
 }
 
 impl Core {
@@ -67,21 +69,38 @@ impl Core {
         let [checks, lists] = rows(options);
         update(&self.lists.checks, checks);
         update(&self.lists.choices, lists);
-        let (e, p, now) = options.cores.map_or_else(
-            || (Vec::new(), Vec::new(), (0, 0)),
-            |(limits, (e, p))| {
+        self.core_limits = options.cores.map(|(limits, _)| limits);
+        self.cores = options.cores.map_or((0, 0), |(limits, (e, p))| {
+            let index = |now: i32, min: i32, max: i32| (now - min).clamp(0, (max - min).max(0));
+            (
+                index(e, limits.e_min, limits.e_max),
+                index(p, limits.p_min, limits.p_max),
+            )
+        });
+        self.show_core_counts();
+        self.push();
+    }
+
+    pub(super) fn show_core_counts(&self) {
+        let (e, p) = self.core_limits.map_or_else(
+            || (Vec::new(), Vec::new()),
+            |limits| {
                 (
-                    range(limits.e_min, limits.e_max, "Ecores"),
-                    range(limits.p_min, limits.p_max, "Pcores"),
-                    (e - limits.e_min, p - limits.p_min),
+                    range(
+                        limits.e_min,
+                        limits.e_max,
+                        &crate::t!("Ecores", "E 核心", "E 核心"),
+                    ),
+                    range(
+                        limits.p_min,
+                        limits.p_max,
+                        &crate::t!("Pcores", "P 核心", "P 核心"),
+                    ),
                 )
             },
         );
-        let index = |now: i32, count: usize| now.clamp(0, (count as i32 - 1).max(0));
-        self.cores = (index(now.0, e.len()), index(now.1, p.len()));
         update(&self.lists.e_cores, e);
         update(&self.lists.p_cores, p);
-        self.push();
     }
 
     /// 界面上的附加设置；`id` 与 `OptionRow.id` 相同。

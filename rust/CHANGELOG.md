@@ -1,5 +1,11 @@
 # Changelog
 
+## Helper 0.295.6
+
+- Add Russian controls, tray menus, readings and messages. Switch between the 23 bundled languages from the tray or follow Windows.
+- Make room for longer color settings, power profiles and ACPI controls in both interface styles.
+- Check the Russian catalog and formatting arguments during the build checks. Exercise live language changes and scrolling on a simulated 5120 × 1440 display.
+
 ## Helper 0.295.5
 
 - Fit the tray panel and attached windows to the monitor work area. Wrap long labels, keep dialogs reachable and preserve detached window positions.

@@ -514,8 +514,8 @@ msgstr "Jedna strefa"
 msgid "One time charge to 100%"
 msgstr "Jednorazowo naładuj do 100%"
 
-msgid "Open GHelper_Rust window"
-msgstr "Otwórz okno GHelper_Rust"
+msgid "Open Helper window"
+msgstr "Otwórz okno Helper"
 
 msgid "Optimal Display Brightness"
 msgstr "Optymalna jasność ekranu"

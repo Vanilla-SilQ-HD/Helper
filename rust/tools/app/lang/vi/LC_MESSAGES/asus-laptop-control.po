@@ -433,8 +433,8 @@ msgstr "Khi dùng pin"
 msgid "One time charge to 100%"
 msgstr "Sạc 1 lần đến 100%"
 
-msgid "Open GHelper_Rust window"
-msgstr "Mở cửa sổ GHelper_Rust"
+msgid "Open Helper window"
+msgstr "Mở cửa sổ Helper"
 
 msgid "Optimal Display Brightness"
 msgstr "Độ sáng màn hình tối ưu"

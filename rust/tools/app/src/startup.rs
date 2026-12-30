@@ -14,6 +14,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// 调试版用自己的任务名：它的版本往往较新，`repair` 会把使用者的任务改成指向它。
+// Keep the original task IDs so upgrading to Helper never creates a second login or boot task.
 const TASK: &str = if cfg!(debug_assertions) {
     "ASUS Laptop Control Dev"
 } else {

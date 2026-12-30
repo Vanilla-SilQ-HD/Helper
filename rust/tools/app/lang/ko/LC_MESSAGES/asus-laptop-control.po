@@ -466,8 +466,8 @@ msgstr "단일 영역"
 msgid "One time charge to 100%"
 msgstr "이번만 100%까지 충전"
 
-msgid "Open GHelper_Rust window"
-msgstr "GHelper_Rust 열기"
+msgid "Open Helper window"
+msgstr "Helper 열기"
 
 msgid "Optimal Display Brightness"
 msgstr "최적 디스플레이 밝기"

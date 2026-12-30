@@ -463,8 +463,8 @@ msgstr "Uma Zona"
 msgid "One time charge to 100%"
 msgstr "Carregar uma vez até 100%"
 
-msgid "Open GHelper_Rust window"
-msgstr "Abrir GHelper_Rust"
+msgid "Open Helper window"
+msgstr "Abrir Helper"
 
 msgid "Optimal Display Brightness"
 msgstr "Brilho ideal da tela"

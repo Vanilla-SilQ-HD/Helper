@@ -493,8 +493,8 @@ msgstr "Одна зона"
 msgid "One time charge to 100%"
 msgstr "Одноразовий заряд до 100%"
 
-msgid "Open GHelper_Rust window"
-msgstr "Відкрити вікно GHelper_Rust"
+msgid "Open Helper window"
+msgstr "Відкрити вікно Helper"
 
 msgid "Optimal Display Brightness"
 msgstr "Оптимальна яскравість екрана"

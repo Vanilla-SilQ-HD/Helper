@@ -487,8 +487,8 @@ msgstr "Jedna zóna"
 msgid "One time charge to 100%"
 msgstr "Jednorázově nabít na 100 %"
 
-msgid "Open GHelper_Rust window"
-msgstr "Otevřít okno GHelper_Rustu"
+msgid "Open Helper window"
+msgstr "Otevřít okno Helperu"
 
 msgid "Optimal Display Brightness"
 msgstr "Optimální jas displeje"

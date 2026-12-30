@@ -355,8 +355,8 @@ msgstr "Saat Baterai"
 msgid "One time charge to 100%"
 msgstr "Isi daya sekali hingga mencapai 100%"
 
-msgid "Open GHelper_Rust window"
-msgstr "Buka Jendela GHelper_Rust"
+msgid "Open Helper window"
+msgstr "Buka Jendela Helper"
 
 msgid "Optimal Display Brightness"
 msgstr "Kecerahan Layar Optimal"

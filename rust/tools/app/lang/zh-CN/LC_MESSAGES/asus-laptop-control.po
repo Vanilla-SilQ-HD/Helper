@@ -829,8 +829,8 @@ msgstr "只在接上外接屏幕和充电器时有效"
 msgid "Open"
 msgstr "打开窗口"
 
-msgid "Open GHelper_Rust window"
-msgstr "打开GHelper_Rust窗口"
+msgid "Open Helper window"
+msgstr "打开Helper窗口"
 
 msgid "Open log"
 msgstr "打开日志"

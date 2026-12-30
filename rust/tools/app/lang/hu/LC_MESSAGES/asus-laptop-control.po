@@ -535,8 +535,8 @@ msgstr "Egy Zóna"
 msgid "One time charge to 100%"
 msgstr "Egyszeri 100%-os feltöltés"
 
-msgid "Open GHelper_Rust window"
-msgstr "GHelper_Rust ablak megnyitása"
+msgid "Open Helper window"
+msgstr "Helper ablak megnyitása"
 
 msgid "Optimal Display Brightness"
 msgstr "Optimális kijelző fényerő"

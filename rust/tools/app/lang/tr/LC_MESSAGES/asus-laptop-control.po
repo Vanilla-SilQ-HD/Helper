@@ -508,8 +508,8 @@ msgstr "Tek Bölge"
 msgid "One time charge to 100%"
 msgstr "Tek seferlik %100'e kadar şarj"
 
-msgid "Open GHelper_Rust window"
-msgstr "GHelper_Rust penceresini aç"
+msgid "Open Helper window"
+msgstr "Helper penceresini aç"
 
 msgid "Optimal Display Brightness"
 msgstr "Optimum Ekran Parlaklığı"

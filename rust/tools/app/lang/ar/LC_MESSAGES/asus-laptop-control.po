@@ -511,8 +511,8 @@ msgstr "منطقة واحدة"
 msgid "One time charge to 100%"
 msgstr "شحن لمرة واحدة إلى 100٪"
 
-msgid "Open GHelper_Rust window"
-msgstr "فتح نافذة GHelper_Rust"
+msgid "Open Helper window"
+msgstr "فتح نافذة Helper"
 
 msgid "Optimal Display Brightness"
 msgstr "السطوع الأمثل للشاشة"

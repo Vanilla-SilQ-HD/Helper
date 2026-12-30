@@ -341,7 +341,7 @@ export global Words {
     }
     // 主窗口的标题：以管理员身份运行时是长横线。
     pure public function window-title(status: Status) -> string {
-        "GHelper_Rust " + (status.admin ? "—" : "-") + " " + status.model
+        "Helper " + (status.admin ? "—" : "-") + " " + status.model
     }
     // 开机和换电源时重新套用原来的设置，前后相同。
     pure public function changed(change: Change) -> string {
@@ -386,28 +386,28 @@ export global Words {
             @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
             @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
             @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
-            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open GHelper_Rust window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open Helper window"), @tr("Custom"), @tr("Toggle overlay"),
             @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
             "Controller Mode", "--------------",
         ] : kind == 2 ? [
             @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
             @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
             @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
-            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open GHelper_Rust window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open Helper window"), @tr("Custom"), @tr("Toggle overlay"),
             @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
             @tr("Screenpad Brightness Down"), @tr("Screenpad Brightness Up"),
         ] : kind == 3 ? [
             @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
             @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
             @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
-            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open GHelper_Rust window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open Helper window"), @tr("Custom"), @tr("Toggle overlay"),
             @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
             @tr("Calculator"),
         ] : [
             @tr("Volume Down"), @tr("Volume Up"), @tr("Backlight Down"), @tr("Backlight Up"), @tr("Volume Mute"),
             @tr("PrintScreen"), @tr("Play / Pause"), @tr("Toggle Aura"), @tr("Performance" => "Mode"), @tr("Toggle Screen"),
             @tr("Lock Screen"), @tr("Toggle Fn-Lock"), @tr("Brightness Down"), @tr("Brightness Up"), @tr("Visual Mode"),
-            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open GHelper_Rust window"), @tr("Custom"), @tr("Toggle overlay"),
+            @tr("Toggle Touchpad"), @tr("Mute Mic"), @tr("Open Helper window"), @tr("Custom"), @tr("Toggle overlay"),
             @tr("Toggle Miniled (if supported)"), @tr("Toggle Touchscreen"),
         ]
     }

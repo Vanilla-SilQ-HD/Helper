@@ -14,8 +14,10 @@ fn main() {
     if cfg!(windows) {
         winresource::WindowsResource::new()
             .set_icon("ui/icons/app.ico")
-            .set("ProductName", "GHelper_Rust")
-            .set("FileDescription", "GHelper_Rust")
+            .set("ProductName", "Helper")
+            .set("FileDescription", "Helper")
+            .set("InternalName", "Helper")
+            .set("OriginalFilename", "Helper.exe")
             .compile()
             .expect("Windows resources");
     }

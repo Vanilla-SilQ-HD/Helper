@@ -6,6 +6,10 @@ license.workspace = true
 rust-version.workspace = true
 build = "build.rs"
 
+[[bin]]
+name = "Helper"
+path = "src/main.rs"
+
 [dependencies]
 asus-acpi = { path = "../../crates/asus-acpi" }
 asus-model = { path = "../../crates/asus-model" }
@@ -45,6 +49,7 @@ windows-sys = { workspace = true, features = [
     "Win32_Graphics_GdiPlus",
     "Win32_Networking_WinHttp",
     "Win32_Security_AppLocker",
+    "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
     "Win32_System_Diagnostics_Etw",
     "Win32_System_Diagnostics_ToolHelp",

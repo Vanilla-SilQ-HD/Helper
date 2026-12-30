@@ -421,8 +421,8 @@ msgstr "En zone"
 msgid "One time charge to 100%"
 msgstr "Engangsopladning til 100%"
 
-msgid "Open GHelper_Rust window"
-msgstr "Åbn GHelper_Rust vindue"
+msgid "Open Helper window"
+msgstr "Åbn Helper vindue"
 
 msgid "Optimal Display Brightness"
 msgstr "Optimal skærmlysstyrke"

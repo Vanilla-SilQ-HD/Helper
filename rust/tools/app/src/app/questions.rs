@@ -119,7 +119,7 @@ impl Question {
                 let download = t!("Download", "下載", "下载");
                 (
                     t!("Update", "更新", "更新"),
-                    format!("{download}: GHelper_Rust {version}?"),
+                    format!("{download}: Helper {version}?"),
                 )
             }
         }
@@ -238,6 +238,6 @@ mod tests {
     #[test]
     fn the_update_question_names_the_version() {
         let (_, body) = Question::Update.text("0.296");
-        assert_eq!(body, "Download: GHelper_Rust 0.296?");
+        assert_eq!(body, "Download: Helper 0.296?");
     }
 }

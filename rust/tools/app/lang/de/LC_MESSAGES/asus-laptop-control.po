@@ -412,8 +412,8 @@ msgstr "Im Akkubetrieb"
 msgid "One time charge to 100%"
 msgstr "Einmalig auf 100% aufladen"
 
-msgid "Open GHelper_Rust window"
-msgstr "GHelper_Rust Fenster öffnen"
+msgid "Open Helper window"
+msgstr "Helper Fenster öffnen"
 
 msgid "Optimal Display Brightness"
 msgstr "Optimale Bildschirmhelligkeit"

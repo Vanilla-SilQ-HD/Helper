@@ -451,8 +451,8 @@ msgstr "1つのゾーン"
 msgid "One time charge to 100%"
 msgstr "100%までの一回限りの充電"
 
-msgid "Open GHelper_Rust window"
-msgstr "GHelper_Rustウィンドウを開く"
+msgid "Open Helper window"
+msgstr "Helperウィンドウを開く"
 
 msgid "Optimal Display Brightness"
 msgstr "最適な画面の明るさ"

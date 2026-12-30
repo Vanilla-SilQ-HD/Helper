@@ -1,5 +1,5 @@
 //! 本应用自己的设置，存于 `%APPDATA%\asus-laptop-control\settings.json`；
-//! 程序旁边有 `asus-laptop-control.json` 时用那一份。
+//! Portable Helper.json and the original asus-laptop-control.json take priority.
 #![cfg_attr(not(windows), allow(dead_code))]
 
 use asus_acpi::write::Extra;
@@ -173,9 +173,17 @@ pub struct Prefs {
 }
 
 fn path() -> Option<PathBuf> {
-    // 旁边的 `settings.json` 可能是别的程序的，所以用自己的名字。
-    crate::import::beside_program("asus-laptop-control.json")
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| portable(exe.parent()?))
         .or_else(|| crate::journal::path("settings.json"))
+}
+
+fn portable(folder: &Path) -> Option<PathBuf> {
+    ["Helper.json", "asus-laptop-control.json"]
+        .into_iter()
+        .map(|name| folder.join(name))
+        .find(|path| path.is_file())
 }
 
 fn backup(path: &Path) -> PathBuf {
@@ -227,7 +235,29 @@ impl Prefs {
 
 #[cfg(test)]
 mod tests {
-    use super::{Prefs, read, write};
+    use super::{Prefs, portable, read, write};
+
+    #[test]
+    fn portable_profiles_preserve_the_old_file_when_helper_has_its_own() {
+        let folder = std::env::temp_dir().join(format!("helper-portable-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let old = folder.join("asus-laptop-control.json");
+        let new = folder.join("Helper.json");
+        assert_eq!(portable(&folder), None);
+        write(
+            &old,
+            r#"{"memory":{"custom":{"3":{"base":2,"name":"Night"}}}}"#,
+        )
+        .unwrap();
+        assert_eq!(portable(&folder).as_ref(), Some(&old));
+        let profile = read(&old).unwrap();
+        write(&new, &serde_json::to_string(&profile).unwrap()).unwrap();
+        assert_eq!(portable(&folder).as_ref(), Some(&new));
+        assert_eq!(read(&new), Some(profile.clone()));
+        write(&new, r#"{"classic":true}"#).unwrap();
+        assert_eq!(read(&old), Some(profile));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[test]
     fn a_damaged_file_is_replaced_by_the_backup() {

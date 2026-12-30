@@ -370,8 +370,8 @@ msgstr "Pe baterie"
 msgid "One time charge to 100%"
 msgstr "Încarcă o dată la 100%"
 
-msgid "Open GHelper_Rust window"
-msgstr "Deschide fereastra GHelper_Rust"
+msgid "Open Helper window"
+msgstr "Deschide fereastra Helper"
 
 msgid "Optimal Display Brightness"
 msgstr "Luminozitate optimă a ecranului"

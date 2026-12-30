@@ -23,7 +23,7 @@ if len(arguments) != 1:
 strings = Path(arguments[0]) / "app" / "Properties"
 CHINESE = {"zh-TW": 0, "zh-CN": 1}
 # 源码的错字和程序的名称；这里按移植版的写法查找。
-CHANGED = {"corrutpted": "corrupted", "G-Helper": "GHelper_Rust"}
+CHANGED = {"corrutpted": "corrupted", "G-Helper": "Helper"}
 # 源码显示时才把这几条里的 60 换成最低刷新率。
 RATES = ("AutoRefreshTooltip", "MinRefreshTooltip")
 # 源码用 Windows 的 MessageBox，按钮文字由系统翻译，resx 里没有。

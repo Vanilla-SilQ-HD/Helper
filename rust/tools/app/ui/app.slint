@@ -24,7 +24,7 @@ export component Toast inherits Window {
     property <length> fit: max(300phx, (100 + root.letters * 22) * 1phx, label.preferred-width + 2 * root.shift + 20phx);
     // 应有的宽度，用来认出窗口已经换好大小。
     out property <physical-length> wide: root.fit;
-    title: "GHelper_Rust";
+    title: "Helper";
     no-frame: true;
     always-on-top: true;
     background: transparent;
@@ -93,7 +93,7 @@ export component Tray inherits SystemTrayIcon {
     property <int> look-of: !root.icon-mode ? root.gpu : root.mode-base == 2 ? 1 : root.mode-base == 1 || root.mode-base == 3 ? 2 : 0;
     icon: root.bw-icon ? (root.look-of == 1 ? (root.dark ? @image-url("icons/tray-light-eco.png") : @image-url("icons/tray-dark-eco.png")) : root.dark ? @image-url("icons/tray-light-standard.png") : @image-url("icons/tray-dark-standard.png"))
         : root.classic || root.icon-mode ? (root.look-of == 2 ? @image-url("icons/tray-ultimate.png") : root.look-of == 1 ? @image-url("icons/tray-eco.png") : @image-url("icons/tray-standard.png")) : root.eco ? @image-url("icons/app-eco.png") : @image-url("icons/app.png");
-    title: "GHelper_Rust";
+    title: "Helper";
     tooltip: root.summary;
     clicked => { root.open(); }
 

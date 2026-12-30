@@ -96,12 +96,12 @@ mod xgm;
 #[cfg(windows)]
 fn main() {
     if let Err(error) = app::run() {
-        eprintln!("asus-laptop-control: {error}");
+        eprintln!("Helper: {error}");
         std::process::exit(1);
     }
 }
 
 #[cfg(not(windows))]
 fn main() {
-    eprintln!("asus-laptop-control is a Windows application");
+    eprintln!("Helper is a Windows application");
 }

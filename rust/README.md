@@ -35,7 +35,7 @@ A previously installed `GHelper_Rust.exe` still checks the upstream repository. 
 
 ## Releases
 
-[GitHub Actions](../.github/workflows/build.yml) runs tests on Windows and Linux and builds a Windows artifact on pushes to `ghelper-rust`, pull requests and manual runs. These builds do not publish releases.
+[GitHub Actions](../.github/workflows/build.yml) runs tests on Windows and Linux and builds a Windows artifact on pushes to `ghelper-rust`, pull requests and manual runs. A separate Linux job downloads the artifact, checks both SHA-256 sums, tests the ZIP and compares its executable byte for byte with the update file. These builds do not publish releases.
 
 For a stable release, update the version in `Cargo.toml`, refresh `Cargo.lock`, review the changelog and dependency notices, and verify a successful build. Push a tag named `vMAJOR.MINOR.PATCH` matching the package version on the tested commit. A matching tag push in `Vanilla-SilQ-HD/Helper` publishes after both test jobs and the Windows packaging job pass. The release job compares the uploaded files with their GitHub digests before marking the draft as latest. Inspect a failed draft before retrying.
 

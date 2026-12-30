@@ -15,6 +15,8 @@ if ($version -notmatch '^\d+\.\d+\.\d+$' -or ($Tag -and $Tag -cne "v$version")) 
     throw "Expected tag v$version, got $Tag."
 }
 $source = Get-Item -LiteralPath $Binary
+# The in-app WinHTTP client caps each download at 64 MiB.
+if ($source.Length -gt 64MB) { throw 'Helper.exe exceeds the update download limit of 64 MiB.' }
 $info = $source.VersionInfo
 if ($info.ProductName -cne 'Helper' -or $info.OriginalFilename -cne 'Helper.exe' -or
     $info.ProductVersion -cne $version -or $info.FileVersion -cne $version) {

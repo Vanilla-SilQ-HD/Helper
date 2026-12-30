@@ -82,9 +82,26 @@ jobs:
             rust/target/dist/Helper-Windows-x64.zip
             rust/target/dist/SHA256SUMS.txt
 
+  verify:
+    name: Verify the downloaded Windows package
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Helper-Windows-x64
+      - name: Compare both downloads and the portable executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum Helper.exe Helper-Windows-x64.zip | diff --strip-trailing-cr - SHA256SUMS.txt
+          unzip -t Helper-Windows-x64.zip
+          unzip -p Helper-Windows-x64.zip Helper.exe | cmp - Helper.exe
+
   publish:
     name: Publish stable release
-    needs: [test, package]
+    needs: [test, verify]
     if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'Vanilla-SilQ-HD/Helper'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
